@@ -71,8 +71,11 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 - **Landscape-Erkennung:** `syncLandscape()` in `init()` setzt `body.landscape` via `window.innerWidth > window.innerHeight` (zuverlässiger als CSS `orientation` in iOS PWA).
 - **Einträge bearbeiten:** Zeile antippen → Formular befüllt sich (Textarea auto-grow), Zeile blau hervorgehoben. Änderung speichern oder Abbrechen.
 - **Bemerkungsfeld:** Auto-grow `<textarea>` in allen Tabs – passt sich der Textmenge an.
-- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v10`.
+- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v11`.
 - **Arbeitskopie in Dropbox veraltet:** `~/Dropbox/Apps/Claude/Messdaten/Messdaten-App/pwa/` ist eingefroren auf v5 – ignorieren, nur noch Git-Repo verwenden.
 - **Ø-Berechnung (`calcAvg`):** Verwendet `findEffectiveStart()` – sucht letzten Zählertausch-Punkt (null→Wert-Übergang oder Rücksprung). Damit wird Ø ab dem aktuellen Zähler berechnet, nicht ab historischen Null-Einträgen.
+- **`recalcStromGes` (v11-Fix):** Überspringt Einträge wo `zaehler == null` oder `prev.zaehler == null` – historische `zaehler_ges`-Werte (alter Zähler) bleiben erhalten. Nur echte Delta-Berechnung zwischen zwei Non-Null-Einträgen.
+- **Excel-Formelfehler (2025-07-02 bis 2026-03-13):** Excel-Spalte „Strom Zähler # 15855" hatte Formel `=C_prev + B_current` (kumulativ aufaddiert) statt korrekt `=C_replacement + B_current`. JSON wurde korrigiert: `zaehler_ges = 92348.9 + neuer_zaehler`.
+- **Strom-Datenmigration:** Eintrag 2014-11-23 (ges=18169) nachträglich aus Excel hinzugefügt. Duplikat 2026-05-21 entfernt.
 - **SheetJS entfernt:** Seit v6 nicht mehr eingebunden (Migration abgeschlossen, kein Excel-Schreiben mehr).
 - **Neue Redirect-URI ergänzen:** Falls weitere PWA mit gleichem App-Key → im Dropbox Developer Portal unter der App mit Key `s2ggv6zysmzn7fa` eintragen.

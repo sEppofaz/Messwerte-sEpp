@@ -291,7 +291,10 @@ async function saveData() {
 function recalcStromGes(arr, fromIdx) {
   for (let i = Math.max(1, fromIdx); i < arr.length; i++) {
     const prev = arr[i - 1];
-    arr[i].zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + (arr[i].zaehler - prev.zaehler);
+    const cur  = arr[i];
+    // Null-Zähler-Einträge (alter Zähler vor Tausch): zaehler_ges aus JSON beibehalten
+    if (cur.zaehler == null || prev.zaehler == null) continue;
+    cur.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + (cur.zaehler - prev.zaehler);
   }
 }
 
@@ -983,13 +986,19 @@ async function onSubmit() {
       }
     }
 
-    // Strom: zaehler_ges berechnen (nach loadData)
+    // Strom: zaehler_ges berechnen
     if (tab.key === 'strom') {
       const prevIdx = isEdit ? editIdx - 1 : arr.length - 1;
       const prev    = arr[prevIdx];
-      entry.zaehler_ges = prev
-        ? (prev.zaehler_ges ?? prev.zaehler) + (entry.zaehler - prev.zaehler)
-        : entry.zaehler;
+      if (!prev) {
+        entry.zaehler_ges = entry.zaehler;
+      } else if (prev.zaehler == null) {
+        // Erster Eintrag nach Zählertausch: Delta auf alten Gesamtzähler aufschlagen
+        // prev.zaehler_ges = letzter Stand des alten Zählers (aus Dropbox)
+        entry.zaehler_ges = (prev.zaehler_ges ?? 0) + entry.zaehler;
+      } else {
+        entry.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + (entry.zaehler - prev.zaehler);
+      }
     }
 
     if (isEdit) {
