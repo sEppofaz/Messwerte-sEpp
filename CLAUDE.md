@@ -40,7 +40,7 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 | Tab | Spalten (immer sichtbar) |
 |-----|--------------------------|
 | Strom | Datum, Tage, Zähler neu, Zähler ges., Δ kWh, kWh/Tag, Ø kWh/Tag, Bemerkung |
-| PV | Datum, Tage, Zähler, Δ kWh, kWh/Tag, Ø kWh/Tag, PV1/2%, PV1/Tag, PV2/Tag, Bemerkung |
+| PV | Datum, Tage, Zähler (PV2 neu), Δ kWh (aus zaehler_ges), kWh/Tag, Ø kWh/Tag, PV1/2%, PV1/Tag, PV2/Tag, Bemerkung |
 | Wasser | Datum, Tage, m³, Δ m³, m³/Tag, Ø m³/Tag, pH, Härte, Druck, Bemerkung |
 | Heizung | Datum, Tage, Std., Δ Std., Std/Tag, Ø Std/Tag, Druck, Bemerkung |
 | Wallbox | Datum, Tage, Zähler, Δ kWh, kWh/Tag, Ø kWh/Tag, Bemerkung |
@@ -54,7 +54,7 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 {
   "v": 1,
   "strom":    [{"datum": "YYYY-MM-DD", "zaehler": 12345, "zaehler_ges": 67890, "bemerkung": null}],
-  "pv":       [{"datum": "YYYY-MM-DD", "zaehler": 12345, "pv1": 6789, "bemerkung": null}],
+  "pv":       [{"datum": "YYYY-MM-DD", "zaehler": 12345, "zaehler_ges": 999999, "pv1": 6789, "bemerkung": null}],
   "wasser":   [{"datum": "YYYY-MM-DD", "zaehler": 123.4, "ph": 7.2, "haerte": 14, "druck": 3.1, "bemerkung": null}],
   "heizung":  [{"datum": "YYYY-MM-DD", "zaehler": 5678, "druck": 2.1, "bemerkung": null}],
   "wallbox":  [{"datum": "YYYY-MM-DD", "zaehler": 1234, "bemerkung": null}],
@@ -71,7 +71,7 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 - **Landscape-Erkennung:** `syncLandscape()` in `init()` setzt `body.landscape` via `window.innerWidth > window.innerHeight` (zuverlässiger als CSS `orientation` in iOS PWA).
 - **Einträge bearbeiten:** Zeile antippen → Formular befüllt sich (Textarea auto-grow), Zeile blau hervorgehoben. Änderung speichern oder Abbrechen.
 - **Bemerkungsfeld:** Auto-grow `<textarea>` in allen Tabs – passt sich der Textmenge an.
-- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v13`. WICHTIG: Immer auch `APP_VERSION` in `app.js` (Zeile 6) aktualisieren.
+- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v14`. WICHTIG: Immer auch `APP_VERSION` in `app.js` (Zeile 6) aktualisieren.
 - **Arbeitskopie in Dropbox veraltet:** `~/Dropbox/Apps/Claude/Messdaten/Messdaten-App/pwa/` ist eingefroren auf v5 – ignorieren, nur noch Git-Repo verwenden.
 - **Ø-Berechnung (`calcAvg`):** Verwendet `findEffectiveStart()` – sucht letzten Zählertausch-Punkt (null→Wert-Übergang oder Rücksprung). Damit wird Ø ab dem aktuellen Zähler berechnet, nicht ab historischen Null-Einträgen.
 - **`recalcStromGes` (v11-Fix):** Überspringt Einträge wo `zaehler == null` oder `prev.zaehler == null` – historische `zaehler_ges`-Werte (alter Zähler) bleiben erhalten. Nur echte Delta-Berechnung zwischen zwei Non-Null-Einträgen.

@@ -3,7 +3,7 @@
 // ── Config ────────────────────────────────────────────────────
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
-const APP_VERSION       = 'v12';
+const APP_VERSION       = 'v14';
 
 const TABS = [
   {
@@ -317,9 +317,10 @@ function calcAvg(entries, cur, key) {
   if (!first || first === cur) return null;
   const totalDays = dateDiffDays(first.datum, cur.datum);
   if (totalDays <= 0) return null;
-  if (key === 'strom') {
+  if (key === 'strom' || key === 'pv') {
     const curG   = cur.zaehler_ges   ?? cur.zaehler;
     const firstG = first.zaehler_ges ?? first.zaehler;
+    if (curG == null || firstG == null) return null;
     return Math.round((curG - firstG) / totalDays * 10) / 10;
   }
   return Math.round((cur.zaehler - first.zaehler) / totalDays * 100) / 100;
@@ -374,19 +375,25 @@ function recentRowsJson(entries, key, count) {
 
     } else if (key === 'pv') {
       let ratio = null, pv1perDay = null, pv2perDay = null;
-      if (cur.zaehler != null && prv.zaehler != null) {
-        const dz = cur.zaehler - prv.zaehler;
+      // Gesamt-Delta: zaehler_ges bevorzugt (überbrückt Zählertausch)
+      const curG_pv = cur.zaehler_ges ?? cur.zaehler;
+      const prvG_pv = prv.zaehler_ges ?? prv.zaehler;
+      if (curG_pv != null && prvG_pv != null) {
+        const dz = curG_pv - prvG_pv;
         delta = Math.round(dz * 1000) / 1000;
         if (days > 0) perDay = Math.round(dz / days * 10) / 10;
-        if (cur.pv1 != null && prv.pv1 != null) {
-          const dpv1 = cur.pv1 - prv.pv1;
-          if (delta > 0) {
-            const pct1 = Math.round(dpv1 / delta * 100);
-            ratio = pct1 + '/' + (100 - pct1);
-          }
-          if (days > 0) {
-            pv1perDay = Math.round(dpv1 / days * 10) / 10;
-            pv2perDay = Math.round((dz - dpv1) / days * 10) / 10;
+      }
+      if (cur.pv1 != null && prv.pv1 != null) {
+        const dpv1 = cur.pv1 - prv.pv1;
+        if (delta != null && delta > 0) {
+          const pct1 = Math.round(dpv1 / delta * 100);
+          ratio = pct1 + '/' + (100 - pct1);
+        }
+        if (days > 0) {
+          pv1perDay = Math.round(dpv1 / days * 10) / 10;
+          if (cur.zaehler != null && prv.zaehler != null) {
+            const dz2 = cur.zaehler - prv.zaehler;
+            pv2perDay = Math.round((dz2 - dpv1) / days * 10) / 10;
           }
         }
       }
