@@ -373,27 +373,29 @@ function recentRowsJson(entries, key, count) {
       ]);
 
     } else if (key === 'pv') {
-      const dz = cur.zaehler - prv.zaehler;
-      delta = Math.round(dz * 1000) / 1000;
-      if (days > 0) perDay = Math.round(dz / days * 10) / 10;
       let ratio = null, pv1perDay = null, pv2perDay = null;
-      if (cur.pv1 != null && prv.pv1 != null) {
-        const dpv1 = cur.pv1 - prv.pv1;
-        if (delta > 0) {
-          const pct1 = Math.round(dpv1 / delta * 100);
-          ratio = pct1 + '/' + (100 - pct1);
-        }
-        if (days > 0) {
-          pv1perDay = Math.round(dpv1 / days * 10) / 10;
-          pv2perDay = Math.round((dz - dpv1) / days * 10) / 10;
+      if (cur.zaehler != null && prv.zaehler != null) {
+        const dz = cur.zaehler - prv.zaehler;
+        delta = Math.round(dz * 1000) / 1000;
+        if (days > 0) perDay = Math.round(dz / days * 10) / 10;
+        if (cur.pv1 != null && prv.pv1 != null) {
+          const dpv1 = cur.pv1 - prv.pv1;
+          if (delta > 0) {
+            const pct1 = Math.round(dpv1 / delta * 100);
+            ratio = pct1 + '/' + (100 - pct1);
+          }
+          if (days > 0) {
+            pv1perDay = Math.round(dpv1 / days * 10) / 10;
+            pv2perDay = Math.round((dz - dpv1) / days * 10) / 10;
+          }
         }
       }
       rows.push([
         fmtDateStr(cur.datum),
         days > 0 ? safeRound(days, 0) : '–',
-        safeRound(cur.zaehler, 0),
-        safeRound(delta, 0),
-        safeRound(perDay, 1),
+        cur.zaehler != null ? safeRound(cur.zaehler, 0) : '–',
+        delta != null ? safeRound(delta, 0) : '–',
+        perDay != null ? safeRound(perDay, 1) : '–',
         avg != null ? safeRound(avg, 1) : '–',
         ratio ?? '–',
         pv1perDay != null ? safeRound(pv1perDay, 1) : '–',
@@ -402,15 +404,17 @@ function recentRowsJson(entries, key, count) {
       ]);
 
     } else if (key === 'wasser') {
-      const dz = parseFloat(cur.zaehler) - parseFloat(prv.zaehler);
-      delta = Math.round(dz * 1000) / 1000;
-      if (days > 0) perDay = Math.round(dz / days * 100) / 100;
+      if (cur.zaehler != null && prv.zaehler != null) {
+        const dz = parseFloat(cur.zaehler) - parseFloat(prv.zaehler);
+        delta = Math.round(dz * 1000) / 1000;
+        if (days > 0) perDay = Math.round(dz / days * 100) / 100;
+      }
       rows.push([
         fmtDateStr(cur.datum),
         days > 0 ? safeRound(days, 0) : '–',
-        safeRound(cur.zaehler, 1),
-        safeRound(delta, 2),
-        safeRound(perDay, 2),
+        cur.zaehler != null ? safeRound(cur.zaehler, 1) : '–',
+        delta != null ? safeRound(delta, 2) : '–',
+        perDay != null ? safeRound(perDay, 2) : '–',
         avg != null ? safeRound(avg, 3) : '–',
         cur.ph     != null ? safeRound(cur.ph,     1) : '–',
         cur.haerte != null ? safeRound(cur.haerte,  0) : '–',
