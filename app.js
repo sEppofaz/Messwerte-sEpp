@@ -3,7 +3,7 @@
 // ── Config ────────────────────────────────────────────────────
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
-const APP_VERSION       = 'v9';
+const APP_VERSION       = 'v10';
 
 const TABS = [
   {
@@ -297,8 +297,20 @@ function recalcStromGes(arr, fromIdx) {
 
 // ── Recent rows from JSON ────────────────────────────────────
 
+function findEffectiveStart(entries) {
+  // Letzter Zählertausch-Punkt: null→Wert-Übergang oder Rücksprung des Zählers
+  let startIdx = 0;
+  for (let i = 0; i < entries.length; i++) {
+    if (entries[i].zaehler == null) { startIdx = i + 1; continue; }
+    if (i > 0 && entries[i - 1].zaehler != null && entries[i].zaehler < entries[i - 1].zaehler) {
+      startIdx = i;
+    }
+  }
+  return startIdx < entries.length ? entries[startIdx] : entries[0];
+}
+
 function calcAvg(entries, cur, key) {
-  const first = entries[0];
+  const first = findEffectiveStart(entries);
   if (!first || first === cur) return null;
   const totalDays = dateDiffDays(first.datum, cur.datum);
   if (totalDays <= 0) return null;

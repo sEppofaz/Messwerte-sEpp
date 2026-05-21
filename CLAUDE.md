@@ -1,0 +1,78 @@
+# Messdaten-App – Claude-Kontext
+
+## Kerninfos
+
+- **GitHub:** `https://github.com/sEppofaz/Messwerte-sEpp`
+- **Live:** `https://seppofaz.github.io/Messwerte-sEpp/`
+- **Arbeitsverzeichnis:** `~/Developer/Messwerte-sEpp/` (Git-Repo, einzige aktuelle Kopie)
+- **Deployment:** `git push` → GitHub Pages automatisch (kein Server)
+- **Datendatei:** `/Apps/Claude/Messdaten/messdaten.json` in Dropbox (Dropbox OAuth2 PKCE im Browser)
+- **Excel-Backup:** `/Apps/Claude/Messdaten/Messdaten sEpp-Claude.xlsx` – nicht mehr aktiv, nur Backup
+- **Dropbox App-Key:** `s2ggv6zysmzn7fa` (gleicher wie Rauchmelder- und PKA-Todos-App)
+
+### Deployment-Flow
+
+```bash
+cd ~/Developer/Messwerte-sEpp
+git add . && git commit -m "Beschreibung" && git push
+# GitHub Pages deployed automatisch
+```
+
+---
+
+## Tabs & Felder
+
+| Tab | Key | Pflichtfeld | Optionale Felder |
+|-----|-----|-------------|-----------------|
+| ⚡ Strom | `strom` | Zählerstand (kWh) | Bemerkung |
+| ☀️ PV | `pv` | Zähler gesamt (kWh) | PV1 Zähler, Bemerkung |
+| 💧 Wasser | `wasser` | Wasserstand (m³) | pH, Härte, Druck, Bemerkung |
+| 🔥 Heizung | `heizung` | Volllast-Stunden | Druck, Bemerkung |
+| 🔌 Wallbox | `wallbox` | Zählerstand (kWh) | Bemerkung |
+| 🔧 Maschinen | `maschinen` | Kategorie | Thema, Betriebsstd., Kosten, Bemerkung |
+
+---
+
+## Tabellenansicht – Spalten je Tab (v8)
+
+Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). Tabelle scrollt horizontal wenn nötig (`overflow-x: auto`). Die `desktopOnly`-Arrays in `TABS` sind noch vorhanden, haben aber keinen CSS-Effekt mehr.
+
+| Tab | Spalten (immer sichtbar) |
+|-----|--------------------------|
+| Strom | Datum, Tage, Zähler neu, Zähler ges., Δ kWh, kWh/Tag, Ø kWh/Tag, Bemerkung |
+| PV | Datum, Tage, Zähler, Δ kWh, kWh/Tag, Ø kWh/Tag, PV1/2%, PV1/Tag, PV2/Tag, Bemerkung |
+| Wasser | Datum, Tage, m³, Δ m³, m³/Tag, Ø m³/Tag, pH, Härte, Druck, Bemerkung |
+| Heizung | Datum, Tage, Std., Δ Std., Std/Tag, Ø Std/Tag, Druck, Bemerkung |
+| Wallbox | Datum, Tage, Zähler, Δ kWh, kWh/Tag, Ø kWh/Tag, Bemerkung |
+| Maschinen | Datum, Kategorie, Thema, Betriebsstd., Kosten, Bemerkung |
+
+---
+
+## JSON-Schema (`messdaten.json`)
+
+```json
+{
+  "v": 1,
+  "strom":    [{"datum": "YYYY-MM-DD", "zaehler": 12345, "zaehler_ges": 67890, "bemerkung": null}],
+  "pv":       [{"datum": "YYYY-MM-DD", "zaehler": 12345, "pv1": 6789, "bemerkung": null}],
+  "wasser":   [{"datum": "YYYY-MM-DD", "zaehler": 123.4, "ph": 7.2, "haerte": 14, "druck": 3.1, "bemerkung": null}],
+  "heizung":  [{"datum": "YYYY-MM-DD", "zaehler": 5678, "druck": 2.1, "bemerkung": null}],
+  "wallbox":  [{"datum": "YYYY-MM-DD", "zaehler": 1234, "bemerkung": null}],
+  "maschinen":[{"datum": "YYYY-MM-DD", "kategorie": "Traktor", "thema": "Service", "zaehler": 1234, "kosten": 250, "bemerkung": null}]
+}
+```
+
+---
+
+## Wichtige Hinweise
+
+- **Strom `zaehler_ges`:** Kumulierter Gesamtzähler (`prev_ges + (new_zaehler - prev_zaehler)`). Wird beim **Laden** sofort korrekt berechnet (`recalcStromGes` in `loadData()`). Beim Speichern: gezielter Recalc ab Einfügepunkt (nicht global). Beim ersten Eintrag: `zaehler_ges = zaehler` als Startwert.
+- **Rückwirkende Einträge:** Datum-Feld ohne `max`-Beschränkung → beliebiges Datum wählbar. Array wird nach Datum sortiert, `zaehler_ges` automatisch neu berechnet.
+- **Landscape-Erkennung:** `syncLandscape()` in `init()` setzt `body.landscape` via `window.innerWidth > window.innerHeight` (zuverlässiger als CSS `orientation` in iOS PWA).
+- **Einträge bearbeiten:** Zeile antippen → Formular befüllt sich (Textarea auto-grow), Zeile blau hervorgehoben. Änderung speichern oder Abbrechen.
+- **Bemerkungsfeld:** Auto-grow `<textarea>` in allen Tabs – passt sich der Textmenge an.
+- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v10`.
+- **Arbeitskopie in Dropbox veraltet:** `~/Dropbox/Apps/Claude/Messdaten/Messdaten-App/pwa/` ist eingefroren auf v5 – ignorieren, nur noch Git-Repo verwenden.
+- **Ø-Berechnung (`calcAvg`):** Verwendet `findEffectiveStart()` – sucht letzten Zählertausch-Punkt (null→Wert-Übergang oder Rücksprung). Damit wird Ø ab dem aktuellen Zähler berechnet, nicht ab historischen Null-Einträgen.
+- **SheetJS entfernt:** Seit v6 nicht mehr eingebunden (Migration abgeschlossen, kein Excel-Schreiben mehr).
+- **Neue Redirect-URI ergänzen:** Falls weitere PWA mit gleichem App-Key → im Dropbox Developer Portal unter der App mit Key `s2ggv6zysmzn7fa` eintragen.
