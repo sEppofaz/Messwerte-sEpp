@@ -3,7 +3,7 @@
 // ── Config ────────────────────────────────────────────────────
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
-const APP_VERSION       = 'v10';
+const APP_VERSION       = 'v12';
 
 const TABS = [
   {
@@ -807,7 +807,7 @@ function renderRecentTable(tab, rows, idxs, hasMore) {
 
   html += '</tbody></table>';
   if (hasMore) {
-    html += `<div class="more-bar"><button class="more-btn" onclick="loadMore()">Mehr anzeigen ↑</button></div>`;
+    html += `<div class="more-bar"><button class="more-btn" onclick="loadMore()">Mehr anzeigen ↑</button><button class="more-btn" onclick="loadAll()">Alle ↑</button></div>`;
   }
   return html;
 }
@@ -842,7 +842,12 @@ async function loadRecent() {
 }
 
 function loadMore() {
-  recentCount += 10;
+  recentCount += 20;
+  loadRecent();
+}
+
+function loadAll() {
+  recentCount = 9999;
   loadRecent();
 }
 

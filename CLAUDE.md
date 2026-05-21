@@ -71,7 +71,7 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 - **Landscape-Erkennung:** `syncLandscape()` in `init()` setzt `body.landscape` via `window.innerWidth > window.innerHeight` (zuverlässiger als CSS `orientation` in iOS PWA).
 - **Einträge bearbeiten:** Zeile antippen → Formular befüllt sich (Textarea auto-grow), Zeile blau hervorgehoben. Änderung speichern oder Abbrechen.
 - **Bemerkungsfeld:** Auto-grow `<textarea>` in allen Tabs – passt sich der Textmenge an.
-- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v12`.
+- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v13`. WICHTIG: Immer auch `APP_VERSION` in `app.js` (Zeile 6) aktualisieren.
 - **Arbeitskopie in Dropbox veraltet:** `~/Dropbox/Apps/Claude/Messdaten/Messdaten-App/pwa/` ist eingefroren auf v5 – ignorieren, nur noch Git-Repo verwenden.
 - **Ø-Berechnung (`calcAvg`):** Verwendet `findEffectiveStart()` – sucht letzten Zählertausch-Punkt (null→Wert-Übergang oder Rücksprung). Damit wird Ø ab dem aktuellen Zähler berechnet, nicht ab historischen Null-Einträgen.
 - **`recalcStromGes` (v11-Fix):** Überspringt Einträge wo `zaehler == null` oder `prev.zaehler == null` – historische `zaehler_ges`-Werte (alter Zähler) bleiben erhalten. Nur echte Delta-Berechnung zwischen zwei Non-Null-Einträgen.
