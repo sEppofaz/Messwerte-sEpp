@@ -3,7 +3,7 @@
 // ── Config ────────────────────────────────────────────────────
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
-const APP_VERSION       = 'v8';
+const APP_VERSION       = 'v9';
 
 const TABS = [
   {
@@ -68,6 +68,35 @@ const TABS = [
     headers:     ['Datum', 'Kategorie', 'Thema', 'Betriebsstd.', 'Kosten [€]', 'Bemerkung'],
     desktopOnly: [3, 5],
   },
+];
+
+// ── Plausibilitätsgrenzen ─────────────────────────────────────
+const DEFAULT_LIMITS = {
+  strom_max_per_day:    50,
+  strom_min_per_day:    15,
+  pv_max_per_day:      450,
+  wasser_druck_max:    2.2,
+  wasser_druck_min:    1.5,
+  wasser_ph_min:       6.5,
+  wasser_ph_max:       8.5,
+  heizung_druck_min:   1.7,
+  heizung_druck_max:   2.4,
+  wallbox_max_per_day:  25,
+  maschinen_kosten_max: 10000,
+};
+
+const LIMIT_LABELS = [
+  { key: 'strom_max_per_day',    label: 'Strom max.',          unit: 'kWh/Tag' },
+  { key: 'strom_min_per_day',    label: 'Strom min.',          unit: 'kWh/Tag' },
+  { key: 'pv_max_per_day',       label: 'PV max.',             unit: 'kWh/Tag' },
+  { key: 'wasser_druck_max',     label: 'Wasser Druck max.',   unit: 'bar'     },
+  { key: 'wasser_druck_min',     label: 'Wasser Druck min.',   unit: 'bar'     },
+  { key: 'wasser_ph_min',        label: 'Wasser pH min.',      unit: ''        },
+  { key: 'wasser_ph_max',        label: 'Wasser pH max.',      unit: ''        },
+  { key: 'heizung_druck_min',    label: 'Heizung Druck min.',  unit: 'bar'     },
+  { key: 'heizung_druck_max',    label: 'Heizung Druck max.',  unit: 'bar'     },
+  { key: 'wallbox_max_per_day',  label: 'Wallbox max.',        unit: 'kWh/Tag' },
+  { key: 'maschinen_kosten_max', label: 'Maschinen Kosten max.', unit: '€'    },
 ];
 
 // ── Dropbox OAuth2 PKCE ───────────────────────────────────────
@@ -228,7 +257,6 @@ async function jsonUpload(token, data) {
   if (!r.ok) throw new Error('Upload fehlgeschlagen: ' + r.status);
 }
 
-
 // ── App state ────────────────────────────────────────────────
 
 let tabIdx        = 0;
@@ -236,6 +264,7 @@ let katCategories = [];
 let editIdx       = null;
 let recentCount   = 10;
 let _data         = null;
+let _saving       = false;
 
 function emptyData() {
   return { v: 1, strom: [], pv: [], wasser: [], heizung: [], wallbox: [], maschinen: [] };
@@ -411,6 +440,179 @@ function recentRowsJson(entries, key, count) {
   return { rows: rows.slice(-count), idxs: idxs.slice(-count), hasMore: start > 0 };
 }
 
+// ── Plausibilitätsprüfung ─────────────────────────────────────
+
+function L(key) {
+  return _data?.limits?.[key] ?? DEFAULT_LIMITS[key];
+}
+
+function validateEntry(tabKey, entry, arr, isEdit, curEditIdx) {
+  const prevIdx = isEdit ? curEditIdx - 1 : arr.length - 1;
+  const prev    = prevIdx >= 0 ? arr[prevIdx] : null;
+  const warnings = [];
+  const errors   = [];
+
+  if (tabKey === 'strom') {
+    if (prev) {
+      if (entry.zaehler < prev.zaehler) {
+        warnings.push(`Zählerstand (${entry.zaehler} kWh) niedriger als letzter Eintrag (${prev.zaehler} kWh) – Zähler getauscht?`);
+      }
+      const days = dateDiffDays(prev.datum, entry.datum);
+      if (days > 0) {
+        const delta  = entry.zaehler - prev.zaehler;
+        const perDay = delta / days;
+        if (perDay > L('strom_max_per_day')) {
+          warnings.push(`Verbrauch ${safeRound(perDay, 1)} kWh/Tag liegt über dem Grenzwert von ${L('strom_max_per_day')} kWh/Tag`);
+        } else if (delta >= 0 && perDay < L('strom_min_per_day')) {
+          warnings.push(`Verbrauch ${safeRound(perDay, 1)} kWh/Tag liegt unter dem Grenzwert von ${L('strom_min_per_day')} kWh/Tag`);
+        }
+      }
+    }
+  }
+
+  if (tabKey === 'pv') {
+    if (prev) {
+      if (entry.zaehler < prev.zaehler) {
+        warnings.push(`PV-Zähler (${entry.zaehler} kWh) niedriger als letzter Eintrag (${prev.zaehler} kWh) – Wert prüfen`);
+      }
+      const days = dateDiffDays(prev.datum, entry.datum);
+      if (days > 0) {
+        const delta  = entry.zaehler - prev.zaehler;
+        const perDay = delta / days;
+        if (perDay > L('pv_max_per_day')) {
+          warnings.push(`PV-Erzeugung ${safeRound(perDay, 1)} kWh/Tag liegt über dem Grenzwert von ${L('pv_max_per_day')} kWh/Tag – Wert prüfen`);
+        }
+        if (entry.pv1 != null && prev.pv1 != null) {
+          const pv1Delta = entry.pv1 - prev.pv1;
+          if (pv1Delta > delta) {
+            errors.push(`PV1-Delta (${safeRound(pv1Delta, 0)} kWh) ist größer als Gesamt-Delta (${safeRound(delta, 0)} kWh) – nicht möglich`);
+          }
+        }
+      }
+    }
+  }
+
+  if (tabKey === 'wasser') {
+    if (prev && entry.zaehler < prev.zaehler) {
+      warnings.push(`Wasserstand (${entry.zaehler} m³) niedriger als letzter Eintrag (${prev.zaehler} m³) – Rückfluss oder Fehler?`);
+    }
+    if (entry.druck != null) {
+      if (entry.druck > L('wasser_druck_max')) {
+        warnings.push(`Wasserdruck ${entry.druck} bar überschreitet ${L('wasser_druck_max')} bar. Optimal: 1,8–2,0 bar – höherer Druck kann Folgeprobleme am Heizsystem verursachen`);
+      } else if (entry.druck < L('wasser_druck_min')) {
+        warnings.push(`Wasserdruck ${entry.druck} bar liegt unter ${L('wasser_druck_min')} bar – Versorgungsproblem prüfen`);
+      }
+    }
+    if (entry.ph != null && (entry.ph < L('wasser_ph_min') || entry.ph > L('wasser_ph_max'))) {
+      warnings.push(`pH-Wert ${entry.ph} liegt außerhalb des Normalbereichs (${L('wasser_ph_min')}–${L('wasser_ph_max')})`);
+    }
+  }
+
+  if (tabKey === 'heizung') {
+    if (prev) {
+      if (entry.zaehler < prev.zaehler) {
+        warnings.push(`Volllast-Stunden (${entry.zaehler} h) niedriger als letzter Eintrag (${prev.zaehler} h) – Zähler getauscht?`);
+      }
+      const days  = dateDiffDays(prev.datum, entry.datum);
+      const delta = entry.zaehler - prev.zaehler;
+      if (days > 0 && delta > days * 24) {
+        errors.push(`Volllast-Stunden-Delta (${safeRound(delta, 1)} h) größer als vergangene Zeit (${safeRound(days * 24, 0)} h) – nicht möglich`);
+      }
+    }
+    if (entry.druck != null) {
+      if (entry.druck < L('heizung_druck_min')) {
+        warnings.push(`Anlagendruck ${entry.druck} bar liegt unter ${L('heizung_druck_min')} bar – Anlage nachfüllen!`);
+      } else if (entry.druck > L('heizung_druck_max')) {
+        warnings.push(`Anlagendruck ${entry.druck} bar überschreitet ${L('heizung_druck_max')} bar – Überdruckventil prüfen`);
+      }
+    }
+  }
+
+  if (tabKey === 'wallbox') {
+    if (prev) {
+      if (entry.zaehler < prev.zaehler) {
+        warnings.push(`Wallbox-Zähler (${entry.zaehler} kWh) niedriger als letzter Eintrag (${prev.zaehler} kWh) – Wert prüfen`);
+      }
+      const days = dateDiffDays(prev.datum, entry.datum);
+      if (days > 0) {
+        const delta  = entry.zaehler - prev.zaehler;
+        const perDay = delta / days;
+        if (perDay > L('wallbox_max_per_day')) {
+          warnings.push(`Wallbox-Verbrauch ${safeRound(perDay, 1)} kWh/Tag überschreitet ${L('wallbox_max_per_day')} kWh/Tag`);
+        }
+      }
+    }
+  }
+
+  if (tabKey === 'maschinen') {
+    if (entry.kosten != null && entry.kosten > L('maschinen_kosten_max')) {
+      warnings.push(`Kosten ${safeRound(entry.kosten, 2)} € überschreiten ${L('maschinen_kosten_max')} € – versehentlich zu viele Nullen?`);
+    }
+  }
+
+  return { warnings, errors };
+}
+
+// ── Settings-Tab ──────────────────────────────────────────────
+
+function renderSettings() {
+  const formCard = document.getElementById('form-card');
+  const rs       = document.getElementById('recent-section');
+  if (rs) rs.style.display = 'none';
+
+  let html = '<h3 style="margin:0 0 14px;font-size:15px;font-weight:600">⚙️ Grenzwerte</h3>';
+  for (const item of LIMIT_LABELS) {
+    const unitStr = item.unit
+      ? ` <span style="color:var(--label);font-weight:400;font-size:13px">[${item.unit}]</span>`
+      : '';
+    html += `
+      <div class="field-group">
+        <label>${item.label}${unitStr}</label>
+        <input id="lim-${item.key}" type="text" inputmode="decimal" value="${L(item.key)}">
+      </div>`;
+  }
+  html += `<button class="btn-primary" onclick="saveSettings()">Grenzwerte speichern</button>`;
+  html += `<button class="btn-secondary" style="margin-top:8px" onclick="resetLimits()">Standardwerte wiederherstellen</button>`;
+  html += `<div class="status" id="status"></div>`;
+  formCard.innerHTML = html;
+}
+
+async function saveSettings() {
+  const status = document.getElementById('status');
+  const setStatus = (msg, ok = true) => {
+    if (!status) return;
+    status.textContent = msg;
+    status.className   = 'status ' + (ok ? 'ok' : 'err');
+  };
+
+  const limits = {};
+  for (const item of LIMIT_LABELS) {
+    const el = document.getElementById('lim-' + item.key);
+    if (!el) continue;
+    const v = parseFloat(el.value.replace(',', '.'));
+    if (isNaN(v)) { setStatus('⚠️ Ungültiger Wert: ' + item.label, false); return; }
+    limits[item.key] = v;
+  }
+
+  setStatus('⏳ Speichern…');
+  try {
+    if (!_data) await loadData();
+    _data.limits = limits;
+    await saveData();
+    setStatus('✅ Grenzwerte gespeichert');
+  } catch (e) {
+    setStatus('❌ ' + e.message.slice(0, 100), false);
+  }
+}
+
+function resetLimits() {
+  if (!confirm('Alle Grenzwerte auf Standardwerte zurücksetzen?')) return;
+  for (const item of LIMIT_LABELS) {
+    const el = document.getElementById('lim-' + item.key);
+    if (el) el.value = DEFAULT_LIMITS[item.key];
+  }
+}
+
 // ── Setup screen ─────────────────────────────────────────────
 
 function renderSetup() {
@@ -455,9 +657,11 @@ function renderApp() {
 }
 
 function renderTabBar() {
-  document.getElementById('tab-bar').innerHTML = TABS.map((t, i) =>
+  let html = TABS.map((t, i) =>
     `<button class="tab-btn${i === tabIdx ? ' active' : ''}" onclick="switchTab(${i})">${t.label}</button>`
   ).join('');
+  html += `<button class="tab-btn${tabIdx === -1 ? ' active' : ''}" onclick="switchTab(-1)">⚙️</button>`;
+  document.getElementById('tab-bar').innerHTML = html;
 }
 
 function switchTab(i) {
@@ -465,14 +669,21 @@ function switchTab(i) {
   editIdx = null;
   recentCount = 10;
   renderTabBar();
-  renderForm();
-  loadRecent();
+  if (i === -1) {
+    renderSettings();
+  } else {
+    const rs = document.getElementById('recent-section');
+    if (rs) rs.style.display = '';
+    renderForm();
+    loadRecent();
+  }
 }
 
 // ── Form ─────────────────────────────────────────────────────
 
 function renderForm() {
   const tab    = TABS[tabIdx];
+  if (!tab) return;
   const today  = new Date().toISOString().slice(0, 10);
   const isEdit = editIdx !== null;
 
@@ -513,6 +724,7 @@ function renderForm() {
   if (isEdit) {
     html += `<div class="edit-banner">✏️ Eintrag #${editIdx + 1} wird bearbeitet</div>`;
     html += `<button class="btn-secondary" onclick="cancelEdit()">Abbrechen</button>`;
+    html += `<button class="btn-danger" onclick="deleteEntry()">🗑️ Eintrag löschen</button>`;
   }
   html += `<button class="btn-primary" onclick="onSubmit()">${isEdit ? 'Änderung speichern' : 'Eintragen'}</button>`;
   html += `<div class="status" id="status"></div>`;
@@ -584,6 +796,7 @@ function renderRecentTable(tab, rows, idxs, hasMore) {
 // ── Load recent ──────────────────────────────────────────────
 
 async function loadRecent() {
+  if (tabIdx === -1) return;
   const tbl = document.getElementById('recent-table');
   if (tbl) tbl.textContent = 'Lade…';
   const tab = TABS[tabIdx];
@@ -599,7 +812,7 @@ async function loadRecent() {
 
     if (tbl) {
       if (rows.length === 0) {
-        tbl.innerHTML = '<p style="color:var(--label);font-size:13px;padding:4px 0">Noch keine Einträge. Daten via „Aus Excel migrieren" importieren.</p>';
+        tbl.innerHTML = '<p style="color:var(--label);font-size:13px;padding:4px 0">Noch keine Einträge.</p>';
       } else {
         tbl.innerHTML = renderRecentTable(tab, rows, idxs, hasMore);
       }
@@ -659,9 +872,44 @@ function updateEditHighlight() {
   });
 }
 
+// ── Delete entry ─────────────────────────────────────────────
+
+async function deleteEntry() {
+  if (!confirm(`Eintrag #${editIdx + 1} wirklich löschen?\nDiese Aktion kann nicht rückgängig gemacht werden.`)) return;
+  const tab    = TABS[tabIdx];
+  const status = document.getElementById('status');
+  const setStatus = (msg, ok = true) => {
+    if (!status) return;
+    status.textContent = msg;
+    status.className   = 'status ' + (ok ? 'ok' : 'err');
+  };
+  setStatus('⏳ Löschen…');
+  try {
+    if (!_data) await loadData();
+    const arr    = _data[tab.key] || [];
+    const delIdx = editIdx;
+    arr.splice(delIdx, 1);
+    if (tab.key === 'strom' && arr.length) {
+      if (delIdx === 0) arr[0].zaehler_ges = arr[0].zaehler;
+      recalcStromGes(arr, delIdx);
+    }
+    await saveData();
+    editIdx = null;
+    renderForm();
+    const s = document.getElementById('status');
+    if (s) { s.textContent = '✅ Eintrag gelöscht'; s.className = 'status ok'; }
+    loadRecent();
+  } catch (e) {
+    setStatus('❌ ' + e.message.slice(0, 100), false);
+  }
+}
+
 // ── Submit ───────────────────────────────────────────────────
 
 async function onSubmit() {
+  if (_saving) return;
+  _saving = true;
+
   const tab    = TABS[tabIdx];
   const isEdit = editIdx !== null;
   const status = document.getElementById('status');
@@ -671,34 +919,59 @@ async function onSubmit() {
     status.className   = 'status ' + (ok ? 'ok' : 'err');
   };
 
-  for (const f of tab.fields) {
-    if (f.req && !document.getElementById('f-' + f.key)?.value.trim()) {
-      setStatus('⚠️ ' + f.label + ' erforderlich', false);
-      return;
-    }
-  }
-
-  const dateStr = document.getElementById('f-datum').value;
-  if (!dateStr) { setStatus('⚠️ Datum erforderlich', false); return; }
-
-  const entry = { datum: dateStr };
-  for (const f of tab.fields) {
-    let v = document.getElementById('f-' + f.key)?.value.trim() ?? '';
-    if (f.type === 'decimal' && v) {
-      v = v.replace(',', '.');
-      const n = parseFloat(v);
-      entry[f.key] = isNaN(n) ? null : n;
-    } else {
-      entry[f.key] = v || null;
-    }
-  }
-
-  setStatus('⏳ Speichern…');
   try {
+    for (const f of tab.fields) {
+      if (f.req && !document.getElementById('f-' + f.key)?.value.trim()) {
+        setStatus('⚠️ ' + f.label + ' erforderlich', false);
+        return;
+      }
+    }
+
+    const dateStr = document.getElementById('f-datum').value;
+    if (!dateStr) { setStatus('⚠️ Datum erforderlich', false); return; }
+
+    const entry = { datum: dateStr };
+    for (const f of tab.fields) {
+      let v = document.getElementById('f-' + f.key)?.value.trim() ?? '';
+      if (f.type === 'decimal' && v) {
+        v = v.replace(',', '.');
+        const n = parseFloat(v);
+        entry[f.key] = isNaN(n) ? null : n;
+      } else {
+        entry[f.key] = v || null;
+      }
+    }
+
+    setStatus('⏳ Speichern…');
     if (!_data) await loadData();
     const arr = _data[tab.key] || (_data[tab.key] = []);
 
-    // Strom: compute zaehler_ges based on previous entry (must run after loadData)
+    // Duplikat-Check (nur bei Neueintrag)
+    if (!isEdit) {
+      const dup = arr.find(e => e.datum === dateStr);
+      if (dup && !confirm(`Für ${fmtDateStr(dateStr)} existiert bereits ein Eintrag. Trotzdem speichern?`)) {
+        setStatus('');
+        return;
+      }
+    }
+
+    // Plausibilitätsprüfung
+    const { warnings, errors } = validateEntry(tab.key, entry, arr, isEdit, editIdx);
+
+    if (errors.length) {
+      setStatus('❌ ' + errors[0], false);
+      return;
+    }
+
+    if (warnings.length) {
+      const msg = warnings.map((w, i) => `${i + 1}. ${w}`).join('\n\n');
+      if (!confirm('⚠️ Plausibilitätswarnung:\n\n' + msg + '\n\nTrotzdem speichern?')) {
+        setStatus('');
+        return;
+      }
+    }
+
+    // Strom: zaehler_ges berechnen (nach loadData)
     if (tab.key === 'strom') {
       const prevIdx = isEdit ? editIdx - 1 : arr.length - 1;
       const prev    = arr[prevIdx];
@@ -737,8 +1010,8 @@ async function onSubmit() {
     }
 
     loadRecent();
-  } catch (e) {
-    setStatus('❌ ' + e.message.slice(0, 100), false);
+  } finally {
+    _saving = false;
   }
 }
 
