@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="theme-color" content="#007aff">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#007aff" media="(prefers-color-scheme: dark)">
   <title>Messdaten</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -23,6 +24,19 @@
       --green:   #34c759;
       --red:     #ff3b30;
       --chip:    #e5e5ea;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --blue:    #0a84ff;
+        --bg:      #1c1c1e;
+        --card:    #2c2c2e;
+        --label:   #aeaeb2;
+        --text:    #ffffff;
+        --border:  #3a3a3c;
+        --green:   #30d158;
+        --red:     #ff453a;
+        --chip:    #3a3a3c;
+      }
     }
 
     html, body { height: 100%; }
