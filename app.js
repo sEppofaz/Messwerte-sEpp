@@ -662,6 +662,7 @@ function renderApp() {
       <div class="app-header">
         <img src="icon.svg" alt="">
         <span class="app-header-title">Messdaten</span>
+        <button class="settings-btn${tabIdx === -1 ? ' active' : ''}" id="settings-btn" onclick="switchTab(-1)">⚙️</button>
       </div>
       <div class="tab-bar" id="tab-bar"></div>
       <div class="scroll" id="scroll">
@@ -686,8 +687,9 @@ function renderTabBar() {
   let html = TABS.map((t, i) =>
     `<button class="tab-btn${i === tabIdx ? ' active' : ''}" onclick="switchTab(${i})">${t.label}</button>`
   ).join('');
-  html += `<button class="tab-btn${tabIdx === -1 ? ' active' : ''}" onclick="switchTab(-1)">⚙️</button>`;
   document.getElementById('tab-bar').innerHTML = html;
+  const settingsBtn = document.getElementById('settings-btn');
+  if (settingsBtn) settingsBtn.classList.toggle('active', tabIdx === -1);
 }
 
 function switchTab(i) {
