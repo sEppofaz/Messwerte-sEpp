@@ -33,6 +33,22 @@ git add . && git commit -m "Beschreibung" && git push
 
 ---
 
+## Maschinen-Tab: Thema-Kategorien (seit 2026-08-02)
+
+`thema` soll einer von fünf festen Buckets sein, Freitext-Details gehören ins Feld `bemerkung`:
+
+| Thema | Verwendung |
+|-------|-----------|
+| Reparatur | Defekt behoben (kaputt, undicht, gebrochen, Ersatzteil wegen Ausfall getauscht) |
+| Wartung | Geplante/routinemäßige Pflege (Ölwechsel, Schmieren, Filter, Kundendienst ohne Defektgrund) |
+| Prüfung | TÜV, HU, ASU, Kilometerstand/Zählerstand ablesen |
+| Sonstiges | Weder Reparatur/Wartung/Prüfung (Tanken, Bestellung, Gespräch mit Werkstatt, Inbetriebnahme) |
+| Giessen | Nur bei Kategorie „Giessen Pflanzung" – `thema` ist dort der Ort (z.B. „Feuchtener Holz", „Paindlkofener Holz"), nicht „Giessen" selbst |
+
+Historische Migration (64 von 89 Einträgen, 2026-08-02): altes `thema` (Freitext) 1:1 nach `bemerkung` verschoben, `thema` auf obiges Schema gesetzt. Kein Code-Änderung nötig – reine Datenkorrektur in `messdaten.json`.
+
+---
+
 ## Tabellenansicht – Spalten je Tab (v8)
 
 Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). Tabelle scrollt horizontal wenn nötig (`overflow-x: auto`). Die `desktopOnly`-Arrays in `TABS` sind noch vorhanden, haben aber keinen CSS-Effekt mehr.
