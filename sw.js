@@ -1,5 +1,5 @@
 // Messdaten Service Worker – caches app shell for offline loading
-const CACHE   = 'messdaten-v15';
+const CACHE   = 'messdaten-v16';
 const SHELL   = ['./', './app.js', './icon.svg'];
 const CDN_XLSX = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 

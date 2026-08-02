@@ -3,7 +3,7 @@
 // ── Config ────────────────────────────────────────────────────
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
-const APP_VERSION       = 'v15';
+const APP_VERSION       = 'v16';
 
 const TABS = [
   {
@@ -278,6 +278,7 @@ async function loadData() {
   _data = json || emptyData();
   if (!_data.wallbox) _data.wallbox = [];
   if (_data.strom?.length) recalcStromGes(_data.strom, 0);
+  if (_data.pv?.length)    backfillPvGes(_data.pv);
   return _data;
 }
 
@@ -295,6 +296,25 @@ function recalcStromGes(arr, fromIdx) {
     // Null-Zähler-Einträge (alter Zähler vor Tausch): zaehler_ges aus JSON beibehalten
     if (cur.zaehler == null || prev.zaehler == null) continue;
     cur.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + (cur.zaehler - prev.zaehler);
+  }
+}
+
+// ── PV: fehlendes zaehler_ges nachtragen, NIE vorhandene Werte
+// überschreiben (Historie folgt teils anderen, älteren Rechenregeln).
+// zaehler_ges = Gesamtproduktion PV1+PV2 kombiniert, daher Delta aus
+// zaehler (PV2) UND pv1 zusammen, nicht nur aus zaehler wie bei Strom.
+function backfillPvGes(arr) {
+  for (let i = 1; i < arr.length; i++) {
+    const cur = arr[i];
+    if (cur.zaehler_ges != null) continue;
+    let j = i - 1;
+    while (j >= 0 && arr[j].zaehler_ges == null) j--;
+    if (j < 0) continue;
+    const prev = arr[j];
+    if (cur.zaehler == null || prev.zaehler == null) continue;
+    const zd = cur.zaehler - prev.zaehler;
+    const pd = (cur.pv1 != null && prev.pv1 != null) ? (cur.pv1 - prev.pv1) : 0;
+    cur.zaehler_ges = prev.zaehler_ges + zd + pd;
   }
 }
 
@@ -1016,6 +1036,20 @@ async function onSubmit() {
         entry.zaehler_ges = (prev.zaehler_ges ?? 0) + entry.zaehler;
       } else {
         entry.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + (entry.zaehler - prev.zaehler);
+      }
+    }
+
+    // PV: zaehler_ges = Gesamtproduktion PV1+PV2 kombiniert (Delta aus
+    // zaehler UND pv1 zusammen, siehe backfillPvGes)
+    if (tab.key === 'pv') {
+      const prevIdx = isEdit ? editIdx - 1 : arr.length - 1;
+      const prev    = arr[prevIdx];
+      if (!prev || prev.zaehler == null || entry.zaehler == null) {
+        entry.zaehler_ges = entry.zaehler;
+      } else {
+        const zd = entry.zaehler - prev.zaehler;
+        const pd = (entry.pv1 != null && prev.pv1 != null) ? (entry.pv1 - prev.pv1) : 0;
+        entry.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + zd + pd;
       }
     }
 
