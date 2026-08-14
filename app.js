@@ -3,7 +3,7 @@
 // ── Config ────────────────────────────────────────────────────
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
-const APP_VERSION       = 'v16';
+const APP_VERSION       = 'v17';
 
 const TABS = [
   {
@@ -684,7 +684,6 @@ function renderApp() {
         <span class="app-header-title">Messdaten</span>
         <button class="settings-btn${tabIdx === -1 ? ' active' : ''}" id="settings-btn" onclick="switchTab(-1)">⚙️</button>
       </div>
-      <div class="tab-bar" id="tab-bar"></div>
       <div class="scroll" id="scroll">
         <div class="card" id="form-card"></div>
         <div class="recent-section" id="recent-section">
@@ -697,6 +696,7 @@ function renderApp() {
           <span class="app-version">${APP_VERSION}</span>
         </div>
       </div>
+      <div class="tab-bar" id="tab-bar"></div>
     </div>
   `;
   renderTabBar();
