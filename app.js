@@ -606,7 +606,12 @@ function renderSettings() {
   const rs       = document.getElementById('recent-section');
   if (rs) rs.style.display = 'none';
 
-  let html = '<h3 style="margin:0 0 14px;font-size:15px;font-weight:600">⚙️ Grenzwerte</h3>';
+  let html = `
+    <div class="theme-switch-row">
+      <span>Dunkelmodus</span>
+      <button class="theme-switch" id="theme-toggle" role="switch" aria-checked="false" onclick="toggleTheme()"><span class="theme-switch-knob"></span></button>
+    </div>`;
+  html += '<h3 style="margin:14px 0 14px;font-size:15px;font-weight:600">⚙️ Grenzwerte</h3>';
   for (const item of LIMIT_LABELS) {
     const unitStr = item.unit
       ? ` <span style="color:var(--label);font-weight:400;font-size:13px">[${item.unit}]</span>`
@@ -621,6 +626,35 @@ function renderSettings() {
   html += `<button class="btn-secondary" style="margin-top:8px" onclick="resetLimits()">Standardwerte wiederherstellen</button>`;
   html += `<div class="status" id="status"></div>`;
   formCard.innerHTML = html;
+  initThemeToggle();
+}
+
+// ── Dark-/Hell-Modus-Umschalter ─────────────────────────────────
+function getStoredTheme() {
+  try { return localStorage.getItem('messwerte_theme'); } catch (e) { return null; }
+}
+function systemPrefersDark() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function applyTheme(theme) {
+  if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+  else document.documentElement.removeAttribute('data-theme');
+  const dark = theme === 'light' ? false : theme === 'dark' ? true : systemPrefersDark();
+  const meta = document.getElementById('theme-color-meta');
+  if (meta) meta.setAttribute('content', dark ? '#007aff' : '#f2f2f7');
+}
+function toggleTheme() {
+  const btn = document.getElementById('theme-toggle');
+  const next = btn.getAttribute('aria-checked') === 'true' ? 'light' : 'dark';
+  btn.setAttribute('aria-checked', next === 'dark' ? 'true' : 'false');
+  try { localStorage.setItem('messwerte_theme', next); } catch (e) {}
+  applyTheme(next);
+}
+function initThemeToggle() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  const effective = getStoredTheme() || (systemPrefersDark() ? 'dark' : 'light');
+  btn.setAttribute('aria-checked', effective === 'dark' ? 'true' : 'false');
 }
 
 async function saveSettings() {
