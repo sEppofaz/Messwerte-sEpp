@@ -234,14 +234,14 @@
       white-space: nowrap;
     }
     .rt .col-kat {
-      white-space: nowrap;
-      max-width: 90px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      /* umbrechen statt kürzen (Todo #623) */
+      max-width: 110px;
+      overflow-wrap: break-word;
     }
     .rt .col-thema {
-      /* flexible – nimmt verfügbaren Platz */
-      word-break: break-word;
+      /* Mindestbreite, damit Wörter nicht mitten im Wort brechen (Todo #623) */
+      min-width: 130px;
+      overflow-wrap: break-word;
     }
     .rt .col-kosten {
       padding-left: 12px;
