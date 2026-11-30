@@ -3,72 +3,72 @@
 // ── Config ────────────────────────────────────────────────────
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
-const APP_VERSION       = 'v19';
+// Bei jedem Deploy an DREI Stellen gleich hochzählen: hier, index.html (app.js?v=…), sw.js (VERSION)
+const APP_VERSION       = '20.0';
+const APP_DATUM         = '2026-11-30';
 
+// Lucide-Symbole (Pfade), gezeichnet über icon()
+const ICONS = {
+  zap:      '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  droplet:  '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  flame:    '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  plug:     '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  wrench:   '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  refresh:  '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  settings: '<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  up:       '<path d="m18 15-6-6-6 6"/>',
+};
+function icon(name, size = 20) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+const F_BEM = { key: 'bemerkung', label: 'Bemerkung', type: 'text', req: false };
+
+// zeilen: Felder, die nebeneinander stehen (bricht bei Platzmangel um)
 const TABS = [
   {
-    key: 'strom', label: '⚡ Strom',
-    fields: [
-      { key: 'zaehler',   label: 'Zählerstand (kWh)', type: 'decimal', req: true  },
-      { key: 'bemerkung', label: 'Bemerkung',           type: 'text',   req: false },
-    ],
-    headers:     ['Datum', 'Tage', 'Zähler neu', 'Zähler ges.', 'Δ kWh', 'kWh/Tag', 'Ø kWh/Tag', 'Bemerkung'],
-    desktopOnly: [1, 6, 7],
+    key: 'strom', label: 'Strom', icon: 'zap',
+    zeilen: [['datum', { key: 'zaehler', label: 'Zählerstand (kWh)', type: 'decimal', req: true }], [F_BEM]],
+    headers: ['Datum', 'Tage', 'Zähler neu', 'Zähler ges.', 'Δ kWh', 'kWh/Tag', 'Ø kWh/Tag', 'Bemerkung'],
   },
   {
-    key: 'pv', label: '☀️ PV',
-    fields: [
-      { key: 'zaehler',   label: 'Zähler gesamt (kWh)',   type: 'decimal', req: true  },
-      { key: 'pv1',       label: 'PV1 Zähler (optional)', type: 'decimal', req: false },
-      { key: 'bemerkung', label: 'Bemerkung',              type: 'text',   req: false },
-    ],
-    headers:     ['Datum', 'Tage', 'Zähler', 'Δ kWh', 'kWh/Tag', 'Ø kWh/Tag', 'PV1/2%', 'PV1/Tag', 'PV2/Tag', 'Bemerkung'],
-    desktopOnly: [1, 5, 6, 7, 8, 9],
+    key: 'pv', label: 'PV', icon: 'sun',
+    zeilen: [['datum',
+      { key: 'zaehler', label: 'Zähler gesamt (kWh)', type: 'decimal', req: true },
+      { key: 'pv1',     label: 'PV1 Zähler (kWh)',    type: 'decimal', req: false }], [F_BEM]],
+    headers: ['Datum', 'Tage', 'Zähler', 'PV1', 'Δ kWh', 'Δ PV1', 'kWh/Tag', 'Ø kWh/Tag', 'PV1/2 %', 'PV1/Tag', 'PV2/Tag', 'Bemerkung'],
   },
   {
-    key: 'wasser', label: '💧 Wasser',
-    fields: [
-      { key: 'zaehler',   label: 'Wasserstand (m³)', type: 'decimal', req: true  },
-      { key: 'ph',        label: 'pH-Wert',           type: 'decimal', req: false },
-      { key: 'haerte',    label: 'Härte (°dH)',       type: 'decimal', req: false },
-      { key: 'druck',     label: 'Druck (bar)',        type: 'decimal', req: false },
-      { key: 'bemerkung', label: 'Bemerkung',          type: 'text',   req: false },
-    ],
-    headers:     ['Datum', 'Tage', 'm³', 'Δ m³', 'm³/Tag', 'Ø m³/Tag', 'pH', 'Härte', 'Druck', 'Bemerkung'],
-    desktopOnly: [1, 5, 6, 7, 8, 9],
+    key: 'wasser', label: 'Wasser', icon: 'droplet',
+    zeilen: [['datum', { key: 'zaehler', label: 'Wasserstand (m³)', type: 'decimal', req: true }], [
+      { key: 'ph',     label: 'pH-Wert',     type: 'decimal', req: false },
+      { key: 'haerte', label: 'Härte (°dH)', type: 'decimal', req: false },
+      { key: 'druck',  label: 'Druck (bar)', type: 'decimal', req: false }], [F_BEM]],
+    headers: ['Datum', 'Tage', 'm³', 'Δ m³', 'm³/Tag', 'Ø m³/Tag', 'pH', 'Härte', 'Druck', 'Bemerkung'],
   },
   {
-    key: 'heizung', label: '🔥 Heizung',
-    fields: [
-      { key: 'zaehler',   label: 'Volllast-Stunden', type: 'decimal', req: true  },
-      { key: 'druck',     label: 'Druck (bar)',        type: 'decimal', req: false },
-      { key: 'bemerkung', label: 'Bemerkung',          type: 'text',   req: false },
-    ],
-    headers:     ['Datum', 'Tage', 'Std.', 'Δ Std.', 'Std/Tag', 'Ø Std/Tag', 'Druck', 'Bemerkung'],
-    desktopOnly: [1, 5, 6, 7],
+    key: 'heizung', label: 'Heizung', icon: 'flame',
+    zeilen: [['datum',
+      { key: 'zaehler', label: 'Volllast-Stunden', type: 'decimal', req: true },
+      { key: 'druck',   label: 'Druck (bar)',      type: 'decimal', req: false }], [F_BEM]],
+    headers: ['Datum', 'Tage', 'Std.', 'Δ Std.', 'Std/Tag', 'Ø Std/Tag', 'Druck', 'Bemerkung'],
   },
   {
-    key: 'wallbox', label: '🔌 Wallbox',
-    fields: [
-      { key: 'zaehler',   label: 'Zählerstand (kWh)', type: 'decimal', req: true  },
-      { key: 'bemerkung', label: 'Bemerkung',           type: 'text',   req: false },
-    ],
-    headers:     ['Datum', 'Tage', 'Zähler', 'Δ kWh', 'kWh/Tag', 'Ø kWh/Tag', 'Bemerkung'],
-    desktopOnly: [1, 5, 6],
+    key: 'wallbox', label: 'Wallbox', icon: 'plug',
+    zeilen: [['datum', { key: 'zaehler', label: 'Zählerstand (kWh)', type: 'decimal', req: true }], [F_BEM]],
+    headers: ['Datum', 'Tage', 'Zähler', 'Δ kWh', 'kWh/Tag', 'Ø kWh/Tag', 'Bemerkung'],
   },
   {
-    key: 'maschinen', label: '🔧 Masch.',
-    fields: [
-      { key: 'kategorie', label: 'Kategorie',   type: 'text',    req: true  },
-      { key: 'thema',     label: 'Thema',        type: 'text',    req: false },
-      { key: 'zaehler',   label: 'Betriebsstd.', type: 'decimal', req: false },
-      { key: 'kosten',    label: 'Kosten [€]',   type: 'decimal', req: false },
-      { key: 'bemerkung', label: 'Bemerkung',     type: 'text',   req: false },
-    ],
-    headers:     ['Datum', 'Kategorie', 'Thema', 'Betriebsstd.', 'Kosten [€]', 'Bemerkung'],
-    desktopOnly: [3, 5],
+    key: 'maschinen', label: 'Masch.', icon: 'wrench',
+    zeilen: [['datum', { key: 'kategorie', label: 'Kategorie', type: 'text', req: true }], [
+      { key: 'thema',   label: 'Thema',        type: 'text',    req: false },
+      { key: 'zaehler', label: 'Betriebsstd.', type: 'decimal', req: false },
+      { key: 'kosten',  label: 'Kosten (€)',   type: 'decimal', req: false }], [F_BEM]],
+    headers: ['Datum', 'Kategorie', 'Thema', 'Betriebsstd.', 'Kosten (€)', 'Bemerkung'],
   },
 ];
+for (const t of TABS) t.fields = t.zeilen.flat().filter(f => f !== 'datum');
 
 // ── Plausibilitätsgrenzen ─────────────────────────────────────
 const DEFAULT_LIMITS = {
@@ -145,7 +145,7 @@ async function handleCallback() {
   const verifier    = sessionStorage.getItem('pkce_verifier');
   const redirectUri = sessionStorage.getItem('redirect_uri') || canonicalUrl();
   if (!verifier) {
-    alert('Auth-Fehler: Sitzungsdaten fehlen. Bitte erneut verbinden.');
+    await frage('Die Anmeldung ist abgebrochen. Bitte noch einmal verbinden', { nein: null });
     history.replaceState({}, '', location.pathname);
     return;
   }
@@ -163,7 +163,7 @@ async function handleCallback() {
     localStorage.setItem('dropbox_access_token', d.access_token);
     localStorage.setItem('dropbox_refresh_token', d.refresh_token);
     localStorage.setItem('dropbox_expires',       Date.now() + d.expires_in * 1000);
-  } catch (e) { alert('Token-Fehler: ' + e.message); }
+  } catch (e) { await frage('Anmeldung fehlgeschlagen: ' + e.message.slice(0, 120), { nein: null }); }
   history.replaceState({}, '', location.pathname);
 }
 
@@ -172,26 +172,16 @@ function isConnected() { return !!localStorage.getItem('dropbox_refresh_token');
 function disconnect() {
   ['dropbox_access_token', 'dropbox_refresh_token', 'dropbox_expires']
     .forEach(k => localStorage.removeItem(k));
-  _data = null;
-  init();
-}
-
-async function applyUpdate() {
-  if ('caches' in window) {
-    const keys = await caches.keys();
-    await Promise.all(keys.map(k => caches.delete(k)));
-  }
-  if ('serviceWorker' in navigator) {
-    const regs = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(regs.map(r => r.unregister()));
-  }
-  location.reload(true);
+  _data = _rev = null;
+  editIdx = null;
+  schliesseOverlay('info');
+  renderSetup();
 }
 
 async function getToken() {
   const exp = +localStorage.getItem('dropbox_expires');
   if (Date.now() < exp - 60_000) return localStorage.getItem('dropbox_access_token');
-  const r = await fetch(TOKEN_URL, {
+  const { r, text } = await fetchMitFrist(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -200,8 +190,8 @@ async function getToken() {
       client_id: APP_KEY,
     }),
   });
-  if (!r.ok) throw new Error('Token abgelaufen – bitte neu verbinden.');
-  const d = await r.json();
+  if (!r.ok) throw new Error('Dropbox-Verbindung abgelaufen. Unter Info trennen und neu verbinden');
+  const d = JSON.parse(text);
   localStorage.setItem('dropbox_access_token', d.access_token);
   localStorage.setItem('dropbox_expires',       Date.now() + d.expires_in * 1000);
   return d.access_token;
@@ -226,35 +216,58 @@ function safeRound(v, d = 2) {
 }
 
 // ── Dropbox JSON I/O ─────────────────────────────────────────
+// _rev = Stand der Datei, auf dem diese App arbeitet. Gespeichert wird nur, wenn die Datei bei Dropbox noch diesen
+// Stand hat – sonst würde ein zweites Gerät mit altem Stand neue Einträge löschen.
+
+class Konflikt extends Error {}
+
+// Kein Aufruf hängt endlos; der Abbruch gilt auch für den Inhalt der Antwort
+async function fetchMitFrist(url, opt, ms = 20000) {
+  const ab = new AbortController();
+  const t  = setTimeout(() => ab.abort(), ms);
+  try {
+    const r = await fetch(url, { ...opt, signal: ab.signal });
+    const text = await r.text();
+    return { r, text };
+  } catch (e) {
+    throw new Error('Keine Verbindung – bitte später noch einmal versuchen');
+  } finally { clearTimeout(t); }
+}
 
 async function jsonDownload(token) {
-  const r = await fetch(CONTENT + '/files/download', {
+  const { r, text } = await fetchMitFrist(CONTENT + '/files/download', {
     method: 'POST',
     headers: {
       Authorization:     'Bearer ' + token,
       'Dropbox-API-Arg': JSON.stringify({ path: DROPBOX_JSON_PATH }),
     },
   });
-  if (r.status === 409) return null; // file not found
+  if (r.status === 409 && text.includes('not_found')) return { json: null, rev: null };
   if (!r.ok) {
-    let detail;
-    try { detail = (await r.json()).error_summary; } catch { detail = r.status; }
+    let detail = r.status;
+    try { detail = JSON.parse(text).error_summary; } catch (e) {}
     throw new Error('Dropbox ' + r.status + ': ' + detail);
   }
-  return r.json();
+  let rev = null;
+  try { rev = JSON.parse(r.headers.get('Dropbox-API-Result') || '{}').rev || null; } catch (e) {}
+  if (!rev) throw new Error('Dropbox nennt keinen Dateistand – bitte aktualisieren');
+  return { json: JSON.parse(text), rev };
 }
 
-async function jsonUpload(token, data) {
-  const r = await fetch(CONTENT + '/files/upload', {
+async function jsonUpload(token, data, rev) {
+  const { r, text } = await fetchMitFrist(CONTENT + '/files/upload', {
     method: 'POST',
     headers: {
       Authorization:     'Bearer ' + token,
       'Content-Type':    'application/octet-stream',
-      'Dropbox-API-Arg': JSON.stringify({ path: DROPBOX_JSON_PATH, mode: 'overwrite', autorename: false }),
+      'Dropbox-API-Arg': JSON.stringify({ path: DROPBOX_JSON_PATH, autorename: false,
+        mode: rev ? { '.tag': 'update', update: rev } : 'add' }),
     },
     body: new TextEncoder().encode(JSON.stringify(data)),
   });
-  if (!r.ok) throw new Error('Upload fehlgeschlagen: ' + r.status);
+  if (r.status === 409 && text.includes('conflict')) throw new Konflikt();
+  if (!r.ok) throw new Error('Speichern fehlgeschlagen: Dropbox ' + r.status);
+  return JSON.parse(text).rev;
 }
 
 // ── App state ────────────────────────────────────────────────
@@ -264,6 +277,7 @@ let katCategories = [];
 let editIdx       = null;
 let recentCount   = 10;
 let _data         = null;
+let _rev          = null;
 let _saving       = false;
 
 function emptyData() {
@@ -274,17 +288,37 @@ function emptyData() {
 
 async function loadData() {
   const token = await getToken();
-  const json  = await jsonDownload(token);
-  _data = json || emptyData();
-  if (!_data.wallbox) _data.wallbox = [];
-  if (_data.strom?.length) recalcStromGes(_data.strom, 0);
-  if (_data.pv?.length)    backfillPvGes(_data.pv);
+  const { json, rev } = await jsonDownload(token);
+  const neu = json || emptyData();          // Fehler davor lassen den sichtbaren Stand unberührt
+  for (const t of TABS) if (!neu[t.key]) neu[t.key] = [];
+  if (neu.strom.length) recalcStromGes(neu.strom, 0);
+  _data = neu;
+  _rev  = rev;
   return _data;
 }
 
-async function saveData() {
-  const token = await getToken();
-  await jsonUpload(token, _data);
+// Änderung an einer Kopie; erst wenn Dropbox sie angenommen hat, gilt sie auch hier
+async function aendereDaten(aenderung) {
+  if (!_data) await loadData();
+  const kopie = JSON.parse(JSON.stringify(_data));
+  aenderung(kopie);
+  _rev  = await jsonUpload(await getToken(), kopie, _rev);
+  _data = kopie;
+}
+
+// Nach einem Konflikt: neuen Stand laden, Eingaben bleiben stehen. Rückgabe: Meldung für Josef
+async function konfliktLoesen(key) {
+  const alt = editIdx !== null ? JSON.stringify(_data[key][editIdx]) : null;
+  await loadData();
+  if (alt !== null) {
+    const i = _data[key].findIndex(e => JSON.stringify(e) === alt);
+    editIdx = i < 0 ? null : i;
+    if (i < 0) renderForm();
+  }
+  loadRecent();
+  return alt !== null && editIdx === null
+    ? 'Der Eintrag wurde inzwischen auf einem anderen Gerät geändert. Der neue Stand ist geladen'
+    : 'Inzwischen wurde auf einem anderen Gerät gespeichert. Der neue Stand ist geladen, bitte noch einmal speichern';
 }
 
 // ── Strom: recalculate zaehler_ges from index onwards ────────
@@ -299,23 +333,25 @@ function recalcStromGes(arr, fromIdx) {
   }
 }
 
-// ── PV: fehlendes zaehler_ges nachtragen, NIE vorhandene Werte
-// überschreiben (Historie folgt teils anderen, älteren Rechenregeln).
-// zaehler_ges = Gesamtproduktion PV1+PV2 kombiniert, daher Delta aus
-// zaehler (PV2) UND pv1 zusammen, nicht nur aus zaehler wie bei Strom.
-function backfillPvGes(arr) {
-  for (let i = 1; i < arr.length; i++) {
-    const cur = arr[i];
-    if (cur.zaehler_ges != null) continue;
-    let j = i - 1;
-    while (j >= 0 && arr[j].zaehler_ges == null) j--;
-    if (j < 0) continue;
-    const prev = arr[j];
-    if (cur.zaehler == null || prev.zaehler == null) continue;
-    const zd = cur.zaehler - prev.zaehler;
-    const pd = (cur.pv1 != null && prev.pv1 != null) ? (cur.pv1 - prev.pv1) : 0;
-    cur.zaehler_ges = prev.zaehler_ges + zd + pd;
+// ── PV: Ertrag zwischen zwei Einträgen ───────────────────────
+// `zaehler` ist PV1 + PV2 zusammen (Josef 2026-11-30, ADR-002), PV1 wird also nie dazugezählt.
+// `zaehler_ges` zählt nur dort, wo ein Zählerstand fehlt (vor dem Tausch am 13.05.2024). Die Werte nach dem Tausch sind
+// falsch hochgezählt und werden weder gelesen noch geschrieben.
+function pvDelta(prv, cur) {
+  if (cur.zaehler != null && prv.zaehler != null) {
+    const d = cur.zaehler - prv.zaehler;
+    return d >= 0 ? d : null;               // Rücksprung = Zählertausch: Ertrag unbekannt
   }
+  if (cur.zaehler_ges != null && prv.zaehler_ges != null) return cur.zaehler_ges - prv.zaehler_ges;
+  return null;
+}
+
+// Vorgänger nach Datum (auch bei rückwirkenden Einträgen), der bearbeitete Eintrag zählt nicht mit
+function vorgaenger(arr, datum, ohneIdx) {
+  if (ohneIdx !== null && arr[ohneIdx]?.datum === datum) return arr[ohneIdx - 1] || null;
+  let p = null;
+  arr.forEach((e, i) => { if (i !== ohneIdx && e.datum <= datum) p = e; });
+  return p;
 }
 
 // ── Recent rows from JSON ────────────────────────────────────
@@ -337,12 +373,13 @@ function calcAvg(entries, cur, key) {
   if (!first || first === cur) return null;
   const totalDays = dateDiffDays(first.datum, cur.datum);
   if (totalDays <= 0) return null;
-  if (key === 'strom' || key === 'pv') {
+  if (key === 'strom') {
     const curG   = cur.zaehler_ges   ?? cur.zaehler;
     const firstG = first.zaehler_ges ?? first.zaehler;
     if (curG == null || firstG == null) return null;
     return Math.round((curG - firstG) / totalDays * 10) / 10;
   }
+  if (cur.zaehler == null || first.zaehler == null) return null;
   return Math.round((cur.zaehler - first.zaehler) / totalDays * 100) / 100;
 }
 
@@ -394,34 +431,27 @@ function recentRowsJson(entries, key, count) {
       ]);
 
     } else if (key === 'pv') {
-      let ratio = null, pv1perDay = null, pv2perDay = null;
-      // Gesamt-Delta: zaehler_ges bevorzugt (überbrückt Zählertausch)
-      const curG_pv = cur.zaehler_ges ?? cur.zaehler;
-      const prvG_pv = prv.zaehler_ges ?? prv.zaehler;
-      if (curG_pv != null && prvG_pv != null) {
-        const dz = curG_pv - prvG_pv;
-        delta = Math.round(dz * 1000) / 1000;
-        if (days > 0) perDay = Math.round(dz / days * 10) / 10;
-      }
+      let ratio = null, pv1Delta = null, pv1perDay = null, pv2perDay = null;
+      delta = pvDelta(prv, cur);
+      if (delta != null && days > 0) perDay = delta / days;
       if (cur.pv1 != null && prv.pv1 != null) {
-        const dpv1 = cur.pv1 - prv.pv1;
-        if (delta != null && delta > 0) {
-          const pct1 = Math.round(dpv1 / delta * 100);
-          ratio = pct1 + '/' + (100 - pct1);
-        }
-        if (days > 0) {
-          pv1perDay = Math.round(dpv1 / days * 10) / 10;
-          if (cur.zaehler != null && prv.zaehler != null) {
-            const dz2 = cur.zaehler - prv.zaehler;
-            pv2perDay = Math.round((dz2 - dpv1) / days * 10) / 10;
+        pv1Delta = cur.pv1 - prv.pv1;
+        if (days > 0) pv1perDay = pv1Delta / days;
+        if (delta != null) {
+          if (delta > 0) {
+            const pct1 = Math.round(pv1Delta / delta * 100);
+            ratio = pct1 + '/' + (100 - pct1);
           }
+          if (days > 0) pv2perDay = (delta - pv1Delta) / days;
         }
       }
       rows.push([
         fmtDateStr(cur.datum),
         days > 0 ? safeRound(days, 0) : '–',
         cur.zaehler != null ? safeRound(cur.zaehler, 0) : '–',
+        cur.pv1 != null ? safeRound(cur.pv1, 0) : '–',
         delta != null ? safeRound(delta, 0) : '–',
+        pv1Delta != null ? safeRound(pv1Delta, 0) : '–',
         perDay != null ? safeRound(perDay, 1) : '–',
         avg != null ? safeRound(avg, 1) : '–',
         ratio ?? '–',
@@ -492,9 +522,7 @@ function L(key) {
   return _data?.limits?.[key] ?? DEFAULT_LIMITS[key];
 }
 
-function validateEntry(tabKey, entry, arr, isEdit, curEditIdx) {
-  const prevIdx = isEdit ? curEditIdx - 1 : arr.length - 1;
-  const prev    = prevIdx >= 0 ? arr[prevIdx] : null;
+function validateEntry(tabKey, entry, prev) {
   const warnings = [];
   const errors   = [];
 
@@ -599,33 +627,114 @@ function validateEntry(tabKey, entry, arr, isEdit, curEditIdx) {
   return { warnings, errors };
 }
 
-// ── Settings-Tab ──────────────────────────────────────────────
+// ── Anzeige-Helfer ────────────────────────────────────────────
+
+const $ = id => document.getElementById(id);
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function setStatus(msg, art = '', id = 'status') {
+  const el = $(id);
+  if (el) { el.textContent = msg; el.className = 'status ' + art; }
+}
+
+function zahl(text) {
+  let s = text.replace(/\s/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');   // 1.234,5 → 1234.5
+  return /^-?\d*\.?\d+$/.test(s) ? parseFloat(s) : NaN;
+}
+
+function heute() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Eigene Rückfrage statt confirm()/alert(): true = ja, Escape oder Tipp daneben = nein
+function frage(text, { ja = 'OK', nein = 'Abbrechen', gefahr = false } = {}) {
+  const ov = $('frage'), bJa = $('frage-ja'), bNein = $('frage-nein');
+  $('frage-text').textContent = text;
+  bJa.textContent = ja;
+  bJa.className = 'btn ' + (gefahr ? 'rot' : 'haupt');
+  bNein.textContent = nein || '';
+  bNein.style.display = nein ? '' : 'none';
+  ov.classList.add('show');
+  bJa.focus();
+  return new Promise(resolve => {
+    const fertig = wert => {
+      ov.classList.remove('show');
+      ov.onclick = bJa.onclick = bNein.onclick = null;
+      document.removeEventListener('keydown', taste, true);
+      resolve(wert);
+    };
+    const taste = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fertig(false); } };
+    document.addEventListener('keydown', taste, true);
+    bJa.onclick   = () => fertig(true);
+    bNein.onclick = () => fertig(false);
+    ov.onclick    = e => { if (e.target === ov) fertig(false); };
+  });
+}
+
+// ── Fenster (Info, Einstellungen): Zurück schließt das Fenster, nicht die App ──
+
+const OVERLAYS = { info: 'info-overlay', einst: 'einst-overlay' };
+function overlayOffen(n) { return $(OVERLAYS[n]).classList.contains('show'); }
+function zeigeOverlay(n, an) {
+  $(OVERLAYS[n]).classList.toggle('show', an);
+  if (n === 'einst') $('btn-einst')?.setAttribute('aria-expanded', String(an));
+}
+function oeffneOverlay(n) {
+  if (Object.keys(OVERLAYS).some(overlayOffen)) return;
+  history.pushState({ ov: n }, '');
+  zeigeOverlay(n, true);
+}
+function schliesseOverlay(n) {
+  if (!overlayOffen(n)) return;
+  zeigeOverlay(n, false);
+  if (history.state && history.state.ov === n) history.back();
+}
+window.addEventListener('popstate', e => {
+  const ov = (e.state || {}).ov || null;
+  for (const n of Object.keys(OVERLAYS)) {
+    if ((ov === n) === overlayOffen(n)) continue;
+    if (ov === n && n === 'einst') renderSettings();   // Vorwärts: Werte frisch einsetzen
+    zeigeOverlay(n, ov === n);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') Object.keys(OVERLAYS).filter(overlayOffen).forEach(schliesseOverlay);
+});
+
+// ── Einstellungen ─────────────────────────────────────────────
+
+function oeffneEinstellungen() {
+  if (overlayOffen('einst')) { schliesseOverlay('einst'); return; }
+  renderSettings();
+  oeffneOverlay('einst');
+}
 
 function renderSettings() {
-  const formCard = document.getElementById('form-card');
-  const rs       = document.getElementById('recent-section');
-  if (rs) rs.style.display = 'none';
-
   let html = `
     <div class="theme-switch-row">
       <span>Dunkelmodus</span>
-      <button class="theme-switch" id="theme-toggle" role="switch" aria-checked="false" onclick="toggleTheme()"><span class="theme-switch-knob"></span></button>
-    </div>`;
-  html += '<h3 style="margin:14px 0 14px;font-size:15px;font-weight:600">⚙️ Grenzwerte</h3>';
+      <button class="theme-switch" id="theme-toggle" role="switch" aria-checked="false" aria-label="Dunkelmodus" onclick="toggleTheme()"><span class="theme-switch-knob"></span></button>
+    </div>
+    <h3 class="band">Grenzwerte</h3>
+    <p class="erl">Außerhalb dieser Werte fragt die App vor dem Speichern nach</p>
+    <div class="zeile grenzen">`;
   for (const item of LIMIT_LABELS) {
-    const unitStr = item.unit
-      ? ` <span style="color:var(--label);font-weight:400;font-size:13px">[${item.unit}]</span>`
-      : '';
-    html += `
-      <div class="field-group">
-        <label>${item.label}${unitStr}</label>
-        <input id="lim-${item.key}" type="text" inputmode="decimal" value="${L(item.key)}">
-      </div>`;
+    html += `<div class="feld"><label for="lim-${item.key}">${item.label}${item.unit ? ' (' + item.unit + ')' : ''}</label>
+      <input id="lim-${item.key}" type="text" inputmode="decimal" autocomplete="off" value="${esc(L(item.key))}"></div>`;
   }
-  html += `<button class="btn-primary" onclick="saveSettings()">Grenzwerte speichern</button>`;
-  html += `<button class="btn-secondary" style="margin-top:8px" onclick="resetLimits()">Standardwerte wiederherstellen</button>`;
-  html += `<div class="status" id="status"></div>`;
-  formCard.innerHTML = html;
+  html += `</div>
+    <div class="knoepfe">
+      <button class="btn" onclick="schliesseOverlay('einst')">Abbrechen</button>
+      <button class="btn haupt" onclick="saveSettings()">Speichern</button>
+    </div>
+    <div class="knoepfe"><button class="btn" onclick="resetLimits()">Standardwerte einsetzen</button></div>
+    <div class="status" id="einst-status" role="status"></div>`;
+  $('einst-body').innerHTML = html;
   initThemeToggle();
 }
 
@@ -640,55 +749,53 @@ function applyTheme(theme) {
   if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
   else document.documentElement.removeAttribute('data-theme');
   const dark = theme === 'light' ? false : theme === 'dark' ? true : systemPrefersDark();
-  const meta = document.getElementById('theme-color-meta');
+  const meta = $('theme-color-meta');
   if (meta) meta.setAttribute('content', dark ? '#007aff' : '#f2f2f7');
 }
 function toggleTheme() {
-  const btn = document.getElementById('theme-toggle');
+  const btn = $('theme-toggle');
   const next = btn.getAttribute('aria-checked') === 'true' ? 'light' : 'dark';
   btn.setAttribute('aria-checked', next === 'dark' ? 'true' : 'false');
   try { localStorage.setItem('messwerte_theme', next); } catch (e) {}
   applyTheme(next);
 }
 function initThemeToggle() {
-  const btn = document.getElementById('theme-toggle');
+  const btn = $('theme-toggle');
   if (!btn) return;
   const effective = getStoredTheme() || (systemPrefersDark() ? 'dark' : 'light');
   btn.setAttribute('aria-checked', effective === 'dark' ? 'true' : 'false');
 }
 
 async function saveSettings() {
-  const status = document.getElementById('status');
-  const setStatus = (msg, ok = true) => {
-    if (!status) return;
-    status.textContent = msg;
-    status.className   = 'status ' + (ok ? 'ok' : 'err');
-  };
-
+  if (_saving) return;
   const limits = {};
   for (const item of LIMIT_LABELS) {
-    const el = document.getElementById('lim-' + item.key);
-    if (!el) continue;
-    const v = parseFloat(el.value.replace(',', '.'));
-    if (isNaN(v)) { setStatus('⚠️ Ungültiger Wert: ' + item.label, false); return; }
+    const v = zahl($('lim-' + item.key).value);
+    if (isNaN(v)) { setStatus('Ungültiger Wert: ' + item.label, 'err', 'einst-status'); return; }
     limits[item.key] = v;
   }
-
-  setStatus('⏳ Speichern…');
+  _saving = true;
+  setStatus('Speichert …', '', 'einst-status');
   try {
-    if (!_data) await loadData();
-    _data.limits = limits;
-    await saveData();
-    setStatus('✅ Grenzwerte gespeichert');
+    await aendereDaten(d => { d.limits = limits; });
+    setStatus('Gespeichert', 'ok', 'einst-status');
+    setTimeout(() => schliesseOverlay('einst'), 600);
   } catch (e) {
-    setStatus('❌ ' + e.message.slice(0, 100), false);
-  }
+    await fehlerZeigen(e, 'einst-status');
+  } finally { _saving = false; }
 }
 
-function resetLimits() {
-  if (!confirm('Alle Grenzwerte auf Standardwerte zurücksetzen?')) return;
+async function fehlerZeigen(e, id = 'status') {
+  try {
+    const msg = e instanceof Konflikt ? await konfliktLoesen(TABS[tabIdx].key) : e.message.slice(0, 120);
+    setStatus(msg, 'err', id);
+  } catch (e2) { setStatus(e2.message.slice(0, 120), 'err', id); }
+}
+
+async function resetLimits() {
+  if (!await frage('Alle Grenzwerte auf die Standardwerte setzen? Gespeichert wird erst mit „Speichern“', { ja: 'Einsetzen' })) return;
   for (const item of LIMIT_LABELS) {
-    const el = document.getElementById('lim-' + item.key);
+    const el = $('lim-' + item.key);
     if (el) el.value = DEFAULT_LIMITS[item.key];
   }
 }
@@ -696,144 +803,124 @@ function resetLimits() {
 // ── Setup screen ─────────────────────────────────────────────
 
 function renderSetup() {
-  document.getElementById('root').innerHTML = `
+  $('root').innerHTML = `
     <div class="setup">
-      <div class="setup-icon"><img src="icon.svg" alt="Messdaten"></div>
+      <img src="icon.svg" alt="">
       <h1>Messdaten</h1>
-      <p>Einmalig mit Dropbox verbinden,<br>danach öffnet die App direkt.</p>
-      <button class="btn-primary" style="width:100%;max-width:320px" onclick="startAuth()">
-        Mit Dropbox verbinden →
-      </button>
-    </div>
-  `;
+      <p>Einmal mit Dropbox verbinden, danach öffnet die App direkt</p>
+      <button class="btn haupt" onclick="startAuth()">Mit Dropbox verbinden</button>
+    </div>`;
 }
 
 // ── App shell ────────────────────────────────────────────────
 
 function renderApp() {
-  document.getElementById('root').innerHTML = `
+  $('root').innerHTML = `
     <div id="app">
       <div class="app-header">
         <img src="icon.svg" alt="">
         <span class="app-header-title">Messdaten</span>
-        <button class="settings-btn${tabIdx === -1 ? ' active' : ''}" id="settings-btn" onclick="switchTab(-1)">⚙️</button>
+        <div class="kopf-knoepfe">
+          <button class="kopf-btn" id="btn-refresh" onclick="aktualisieren()" aria-label="Aktualisieren" title="Aktualisieren">${icon('refresh', 18)}</button>
+          <button class="kopf-btn" id="btn-einst" onclick="oeffneEinstellungen()" aria-label="Einstellungen" title="Einstellungen" aria-expanded="false">${icon('settings', 18)}</button>
+          <button class="kopf-btn text" onclick="oeffneOverlay('info')">Info</button>
+        </div>
       </div>
       <div class="scroll" id="scroll">
-        <div class="card" id="form-card"></div>
-        <div class="recent-section" id="recent-section">
-          <div class="recent-header">LETZTE EINTRÄGE <span class="recent-hint">Eintrag antippen zum Bearbeiten</span></div>
-          <div class="recent-table" id="recent-table">Lade…</div>
+        <div class="innen">
+          <div class="card" id="form-card"></div>
+          <div class="card" id="recent-section">
+            <h2 class="band">Letzte Einträge</h2>
+            <p class="erl">Zum Bearbeiten antippen</p>
+            <div class="recent-table" id="recent-table">Lädt …</div>
+          </div>
         </div>
-        <div class="footer-links">
-          <button class="link-btn" style="color:var(--blue)" onclick="applyUpdate()">🔄 Aktualisieren</button>
-          <button class="link-btn" onclick="disconnect()">Dropbox trennen</button>
-          <span class="app-version">${APP_VERSION}</span>
-        </div>
+        <button class="back-top" id="back-top" aria-label="Nach oben" onclick="document.getElementById('scroll').scrollTo({top:0,behavior:'smooth'})">${icon('up', 20)}</button>
       </div>
-      <div class="tab-bar" id="tab-bar"></div>
-    </div>
-  `;
+      <nav class="tab-bar" id="tab-bar"></nav>
+    </div>`;
+  $('app-version').textContent = `Version ${APP_VERSION} · ${APP_DATUM} · a sEpp-App`;
   renderTabBar();
   renderForm();
+  initGesten();
 }
 
 function renderTabBar() {
-  let html = TABS.map((t, i) =>
-    `<button class="tab-btn${i === tabIdx ? ' active' : ''}" onclick="switchTab(${i})">${t.label}</button>`
+  $('tab-bar').innerHTML = TABS.map((t, i) =>
+    `<button class="tab-btn${i === tabIdx ? ' active' : ''}" onclick="switchTab(${i})"${i === tabIdx ? ' aria-current="page"' : ''}>${icon(t.icon)}<span>${t.label}</span></button>`
   ).join('');
-  document.getElementById('tab-bar').innerHTML = html;
-  const settingsBtn = document.getElementById('settings-btn');
-  if (settingsBtn) settingsBtn.classList.toggle('active', tabIdx === -1);
 }
 
-function switchTab(i) {
+async function switchTab(i) {
+  if (_saving) return;
+  if (i !== tabIdx && formGeaendert()
+      && !await frage('Die Eingaben sind noch nicht gespeichert. Verwerfen?', { ja: 'Verwerfen', gefahr: true })) return;
   tabIdx = i;
   editIdx = null;
   recentCount = 10;
   renderTabBar();
-  if (i === -1) {
-    renderSettings();
-  } else {
-    const rs = document.getElementById('recent-section');
-    if (rs) rs.style.display = '';
-    renderForm();
-    loadRecent();
-  }
+  renderForm();
+  $('scroll').scrollTop = 0;
+  loadRecent();
 }
 
 // ── Form ─────────────────────────────────────────────────────
 
+let _formStart = '';
+
+function feldHtml(f) {
+  if (f === 'datum') {
+    return `<div class="feld datum"><label for="f-datum">Datum</label><input type="date" id="f-datum" value="${heute()}"></div>`;
+  }
+  const label = `<label for="f-${f.key}">${f.label}${f.req ? ' <span class="req">*</span>' : ''}</label>`;
+  const leer  = f.req ? '' : 'freiwillig';
+  if (f.key === 'bemerkung') {
+    return `<div class="feld text">${label}<textarea id="f-bemerkung" class="auto-grow" rows="1" placeholder="${leer}"></textarea></div>`;
+  }
+  if (f.key === 'kategorie') {
+    return `<div class="feld text">${label}<input id="f-kategorie" type="text" autocomplete="off" autocorrect="off" spellcheck="false" oninput="onKatInput(this)"></div>`;
+  }
+  return `<div class="feld ${f.type === 'decimal' ? 'num' : 'text kurz'}">${label}<input id="f-${f.key}" type="text" autocomplete="off" inputmode="${f.type === 'decimal' ? 'decimal' : 'text'}" placeholder="${leer}"></div>`;
+}
+
 function renderForm() {
   const tab    = TABS[tabIdx];
-  if (!tab) return;
-  const today  = new Date().toISOString().slice(0, 10);
   const isEdit = editIdx !== null;
-
-  let html = `
-    <div class="field-group">
-      <label>Datum</label>
-      <input type="date" id="f-datum" value="${today}">
-    </div>`;
-
-  for (const f of tab.fields) {
-    const reqStar = f.req ? ' <span class="req">*</span>' : '';
-    if (f.key === 'kategorie') {
-      html += `
-        <div class="field-group">
-          <label>${f.label}${reqStar}</label>
-          <input id="f-kategorie" type="text" autocomplete="off" autocorrect="off"
-                 spellcheck="false" oninput="onKatInput(this)">
-          <div id="kat-bar" class="suggestion-bar" style="display:none"></div>
-        </div>`;
-    } else if (f.key === 'bemerkung') {
-      html += `
-        <div class="field-group">
-          <label>${f.label}</label>
-          <textarea id="f-bemerkung" class="auto-grow" rows="1"
-                    placeholder="optional"></textarea>
-        </div>`;
-    } else {
-      html += `
-        <div class="field-group">
-          <label>${f.label}${reqStar}</label>
-          <input id="f-${f.key}" type="text"
-                 inputmode="${f.type === 'decimal' ? 'decimal' : 'text'}"
-                 placeholder="${f.req ? '' : 'optional'}">
-        </div>`;
-    }
+  let html = isEdit ? '<h2 class="band blau">Eintrag bearbeiten</h2>' : '';
+  for (const z of tab.zeilen) {
+    html += `<div class="zeile">${z.map(feldHtml).join('')}</div>`;
+    if (z.some(f => f.key === 'kategorie')) html += '<div id="kat-bar" class="suggestion-bar" style="display:none"></div>';
   }
-
-  if (isEdit) {
-    html += `<div class="edit-banner">✏️ Eintrag #${editIdx + 1} wird bearbeitet</div>`;
-    html += `<button class="btn-secondary" onclick="cancelEdit()">Abbrechen</button>`;
-    html += `<button class="btn-danger" onclick="deleteEntry()">🗑️ Eintrag löschen</button>`;
-  }
-  html += `<button class="btn-primary" onclick="onSubmit()">${isEdit ? 'Änderung speichern' : 'Eintragen'}</button>`;
-  html += `<div class="status" id="status"></div>`;
-  document.getElementById('form-card').innerHTML = html;
+  html += '<div class="knoepfe">';
+  if (isEdit) html += '<button class="btn rot-rand" onclick="deleteEntry()">Löschen</button>';
+  html += `<button class="btn" onclick="cancelEdit()">Abbrechen</button>
+    <button class="btn haupt" onclick="onSubmit()">${isEdit ? 'Speichern' : 'Eintragen'}</button></div>
+    <div class="status" id="status" role="status"></div>`;
+  $('form-card').innerHTML = html;
+  _formStart = formStand();
 }
+
+function formStand() {
+  return [...document.querySelectorAll('#form-card input, #form-card textarea')].map(e => e.value).join('\u0000');
+}
+function formGeaendert() { return !!$('form-card') && formStand() !== _formStart; }
 
 // ── Kategorie autocomplete ────────────────────────────────────
 
 function onKatInput(inp) {
   const prefix = inp.value.trim().toLowerCase();
-  const bar    = document.getElementById('kat-bar');
+  const bar    = $('kat-bar');
   if (!bar) return;
-  if (!prefix || !katCategories.length) { bar.style.display = 'none'; return; }
-  const matches = katCategories.filter(c => c.toLowerCase().startsWith(prefix));
-  if (!matches.length) { bar.style.display = 'none'; return; }
-  bar.innerHTML = matches.map(c => {
-    const safe = c.replace(/&/g, '&amp;').replace(/'/g, '&#39;');
-    return `<button class="suggestion-chip" onclick="pickKat('${safe}')">${safe}</button>`;
-  }).join('');
-  bar.style.display = 'flex';
-}
-
-function pickKat(cat) {
-  const inp = document.getElementById('f-kategorie');
-  if (inp) { inp.value = cat; inp.focus(); }
-  const bar = document.getElementById('kat-bar');
-  if (bar) bar.style.display = 'none';
+  const matches = prefix ? katCategories.filter(c => c.toLowerCase().startsWith(prefix)) : [];
+  bar.textContent = '';
+  for (const c of matches) {
+    const b = document.createElement('button');
+    b.className = 'suggestion-chip';
+    b.textContent = c;
+    b.onclick = () => { inp.value = c; inp.focus(); bar.style.display = 'none'; };
+    bar.append(b);
+  }
+  bar.style.display = matches.length ? 'flex' : 'none';
 }
 
 // ── Render recent table ───────────────────────────────────────
@@ -841,36 +928,24 @@ function pickKat(cat) {
 function renderRecentTable(tab, rows, idxs, hasMore) {
   const hdrs    = tab.headers;
   const isMasch = tab.key === 'maschinen';
-  const desktop = new Set(tab.desktopOnly ?? []);
   const lastIdx = hdrs.length - 1;
+  const colClass = i => i === 0 ? 'col-date'
+    : isMasch && i === 1 ? 'col-kat'
+    : isMasch && i === 2 ? 'col-thema'
+    : i === lastIdx ? 'col-rem' : 'col-num';
 
-  const colClass = (i) => {
-    let cls;
-    if (i === 0)                         cls = 'col-date';
-    else if (isMasch && i === 1)         cls = 'col-kat';
-    else if (isMasch && i === 2)         cls = 'col-thema';
-    else if (i === lastIdx)              cls = 'col-rem';
-    else                                 cls = 'col-num';
-    if (desktop.has(i)) cls += ' col-extra';
-    return cls;
-  };
-
-  let html = '<table class="rt"><thead><tr>';
+  let html = '<div class="tab-scroll"><table class="rt"><thead><tr>';
   hdrs.forEach((h, i) => { html += `<th class="${colClass(i)}">${h}</th>`; });
   html += '</tr></thead><tbody>';
-
   for (let i = rows.length - 1; i >= 0; i--) {
-    const row    = rows[i];
-    const idx    = idxs[i];
-    const active = idx === editIdx;
-    html += `<tr class="rt-row${active ? ' rt-editing' : ''}" data-idx="${idx}" onclick="startEdit(${idx})">`;
-    row.forEach((v, ci) => { html += `<td class="${colClass(ci)}">${v ?? '–'}</td>`; });
+    const idx = idxs[i];
+    html += `<tr class="rt-row${idx === editIdx ? ' rt-editing' : ''}" data-idx="${idx}" onclick="startEdit(${idx})">`;
+    rows[i].forEach((v, ci) => { html += `<td class="${colClass(ci)}">${esc(v ?? '–')}</td>`; });
     html += '</tr>';
   }
-
-  html += '</tbody></table>';
+  html += '</tbody></table></div>';
   if (hasMore) {
-    html += `<div class="more-bar"><button class="more-btn" onclick="loadMore()">Mehr anzeigen ↑</button><button class="more-btn" onclick="loadAll()">Alle ↑</button></div>`;
+    html += '<div class="knoepfe"><button class="btn" onclick="loadMore()">Mehr anzeigen</button><button class="btn" onclick="loadAll()">Alle anzeigen</button></div>';
   }
   return html;
 }
@@ -878,76 +953,53 @@ function renderRecentTable(tab, rows, idxs, hasMore) {
 // ── Load recent ──────────────────────────────────────────────
 
 async function loadRecent() {
-  if (tabIdx === -1) return;
-  const tbl = document.getElementById('recent-table');
-  if (tbl) tbl.textContent = 'Lade…';
   const tab = TABS[tabIdx];
+  const tbl = $('recent-table');
+  if (!tbl) return;
   try {
-    if (!_data) await loadData();
+    if (!_data) { tbl.textContent = 'Lädt …'; await loadData(); }
+    if (TABS[tabIdx] !== tab) return;        // inzwischen anderer Reiter
     const entries = _data[tab.key] || [];
-
     if (tab.key === 'maschinen') {
       katCategories = [...new Set(entries.map(e => e.kategorie).filter(Boolean))].sort();
     }
-
     const { rows, idxs, hasMore } = recentRowsJson(entries, tab.key, recentCount);
-
-    if (tbl) {
-      if (rows.length === 0) {
-        tbl.innerHTML = '<p style="color:var(--label);font-size:13px;padding:4px 0">Noch keine Einträge.</p>';
-      } else {
-        tbl.innerHTML = renderRecentTable(tab, rows, idxs, hasMore);
-      }
-    }
+    if (rows.length) tbl.innerHTML = renderRecentTable(tab, rows, idxs, hasMore);
+    else tbl.textContent = 'Noch keine Einträge';
   } catch (e) {
-    if (tbl) tbl.textContent = '❌ ' + e.message;
+    tbl.textContent = e.message;
   }
 }
 
-function loadMore() {
-  recentCount += 20;
-  loadRecent();
-}
-
-function loadAll() {
-  recentCount = 9999;
-  loadRecent();
-}
+function loadMore() { recentCount += 20; loadRecent(); }
+function loadAll()  { recentCount = 9999; loadRecent(); }
 
 // ── Edit existing entry ──────────────────────────────────────
 
 async function startEdit(idx) {
-  const tab    = TABS[tabIdx];
-  const status = document.getElementById('status');
-  if (status) { status.textContent = '⏳ Lade…'; status.className = 'status'; }
-  try {
-    if (!_data) await loadData();
-    const entry = (_data[tab.key] || [])[idx];
-    if (!entry) throw new Error('Eintrag nicht gefunden');
-
-    editIdx = idx;
-    renderForm();
-
-    const datumEl = document.getElementById('f-datum');
-    if (datumEl && entry.datum) datumEl.value = entry.datum;
-
-    for (const f of tab.fields) {
-      const el = document.getElementById('f-' + f.key);
-      if (el && entry[f.key] != null) {
-        el.value = String(entry[f.key]);
-        if (el.tagName === 'TEXTAREA') el.dispatchEvent(new Event('input'));
-      }
+  if (_saving || !_data) return;
+  if (formGeaendert()
+      && !await frage('Die Eingaben sind noch nicht gespeichert. Verwerfen?', { ja: 'Verwerfen', gefahr: true })) return;
+  const tab   = TABS[tabIdx];
+  const entry = (_data[tab.key] || [])[idx];
+  if (!entry) return;
+  editIdx = idx;
+  renderForm();
+  if (entry.datum) $('f-datum').value = entry.datum;
+  for (const f of tab.fields) {
+    const el = $('f-' + f.key);
+    if (el && entry[f.key] != null) {
+      el.value = String(entry[f.key]);
+      if (el.tagName === 'TEXTAREA') wachsen(el);
     }
-
-    updateEditHighlight();
-    document.getElementById('form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (status) { status.textContent = ''; status.className = 'status'; }
-  } catch (e) {
-    if (status) { status.textContent = '❌ ' + e.message; status.className = 'status err'; }
   }
+  _formStart = formStand();
+  updateEditHighlight();
+  $('scroll').scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function cancelEdit() {
+  if (_saving) return;
   editIdx = null;
   renderForm();
   updateEditHighlight();
@@ -962,33 +1014,30 @@ function updateEditHighlight() {
 // ── Delete entry ─────────────────────────────────────────────
 
 async function deleteEntry() {
-  if (!confirm(`Eintrag #${editIdx + 1} wirklich löschen?\nDiese Aktion kann nicht rückgängig gemacht werden.`)) return;
-  const tab    = TABS[tabIdx];
-  const status = document.getElementById('status');
-  const setStatus = (msg, ok = true) => {
-    if (!status) return;
-    status.textContent = msg;
-    status.className   = 'status ' + (ok ? 'ok' : 'err');
-  };
-  setStatus('⏳ Löschen…');
+  if (_saving || editIdx === null) return;
+  const key = TABS[tabIdx].key;
+  const datum = _data[key][editIdx].datum;
+  if (!await frage(`Eintrag vom ${fmtDateStr(datum)} löschen? Das lässt sich nicht rückgängig machen`, { ja: 'Löschen', gefahr: true })) return;
+  if (_saving || editIdx === null) return;
+  _saving = true;
+  const delIdx = editIdx;
+  setStatus('Löscht …');
   try {
-    if (!_data) await loadData();
-    const arr    = _data[tab.key] || [];
-    const delIdx = editIdx;
-    arr.splice(delIdx, 1);
-    if (tab.key === 'strom' && arr.length) {
-      if (delIdx === 0) arr[0].zaehler_ges = arr[0].zaehler;
-      recalcStromGes(arr, delIdx);
-    }
-    await saveData();
+    await aendereDaten(d => {
+      const arr = d[key];
+      arr.splice(delIdx, 1);
+      if (key === 'strom' && arr.length) {
+        if (delIdx === 0) arr[0].zaehler_ges = arr[0].zaehler;
+        recalcStromGes(arr, delIdx);
+      }
+    });
     editIdx = null;
     renderForm();
-    const s = document.getElementById('status');
-    if (s) { s.textContent = '✅ Eintrag gelöscht'; s.className = 'status ok'; }
+    setStatus('Eintrag gelöscht', 'ok');
     loadRecent();
   } catch (e) {
-    setStatus('❌ ' + e.message.slice(0, 100), false);
-  }
+    await fehlerZeigen(e);
+  } finally { _saving = false; }
 }
 
 // ── Submit ───────────────────────────────────────────────────
@@ -996,154 +1045,194 @@ async function deleteEntry() {
 async function onSubmit() {
   if (_saving) return;
   _saving = true;
-
   const tab    = TABS[tabIdx];
   const isEdit = editIdx !== null;
-  const status = document.getElementById('status');
-  const setStatus = (msg, ok = true) => {
-    if (!status) return;
-    status.textContent = msg;
-    status.className   = 'status ' + (ok ? 'ok' : 'err');
-  };
-
   try {
-    for (const f of tab.fields) {
-      if (f.req && !document.getElementById('f-' + f.key)?.value.trim()) {
-        setStatus('⚠️ ' + f.label + ' erforderlich', false);
-        return;
-      }
-    }
+    const dateStr = $('f-datum').value;
+    if (!dateStr) { setStatus('Datum fehlt', 'err'); return; }
 
-    const dateStr = document.getElementById('f-datum').value;
-    if (!dateStr) { setStatus('⚠️ Datum erforderlich', false); return; }
-
-    const entry = { datum: dateStr };
+    const werte = { datum: dateStr };
     for (const f of tab.fields) {
-      let v = document.getElementById('f-' + f.key)?.value.trim() ?? '';
+      const v = $('f-' + f.key).value.trim();
+      if (f.req && !v) { setStatus(f.label + ' fehlt', 'err'); return; }
       if (f.type === 'decimal' && v) {
-        v = v.replace(',', '.');
-        const n = parseFloat(v);
-        entry[f.key] = isNaN(n) ? null : n;
+        const n = zahl(v);
+        if (isNaN(n)) { setStatus(f.label + ': keine gültige Zahl', 'err'); return; }
+        werte[f.key] = n;
       } else {
-        entry[f.key] = v || null;
+        werte[f.key] = v || null;
       }
     }
 
-    setStatus('⏳ Speichern…');
+    setStatus('Speichert …');
     if (!_data) await loadData();
-    const arr = _data[tab.key] || (_data[tab.key] = []);
+    const arr  = _data[tab.key];
+    const ohne = isEdit ? editIdx : null;
 
-    // Duplikat-Check (nur bei Neueintrag)
-    if (!isEdit) {
-      const dup = arr.find(e => e.datum === dateStr);
-      if (dup && !confirm(`Für ${fmtDateStr(dateStr)} existiert bereits ein Eintrag. Trotzdem speichern?`)) {
-        setStatus('');
-        return;
-      }
-    }
-
-    // Plausibilitätsprüfung
-    const { warnings, errors } = validateEntry(tab.key, entry, arr, isEdit, editIdx);
-
-    if (errors.length) {
-      setStatus('❌ ' + errors[0], false);
+    if (!isEdit && arr.some(e => e.datum === dateStr)
+        && !await frage(`Für ${fmtDateStr(dateStr)} gibt es schon einen Eintrag. Trotzdem speichern?`, { ja: 'Speichern' })) {
+      setStatus('');
       return;
     }
 
-    if (warnings.length) {
-      const msg = warnings.map((w, i) => `${i + 1}. ${w}`).join('\n\n');
-      if (!confirm('⚠️ Plausibilitätswarnung:\n\n' + msg + '\n\nTrotzdem speichern?')) {
-        setStatus('');
-        return;
-      }
+    const prev = vorgaenger(arr, dateStr, ohne);
+    const { warnings, errors } = validateEntry(tab.key, werte, prev);
+    if (errors.length) { setStatus(errors[0], 'err'); return; }
+    if (warnings.length && !await frage(warnings.join('\n\n') + '\n\nTrotzdem speichern?', { ja: 'Speichern' })) {
+      setStatus('');
+      return;
     }
 
-    // Strom: zaehler_ges berechnen
+    // Strom: fortlaufender Gesamtzähler über Zählertausche hinweg
     if (tab.key === 'strom') {
-      const prevIdx = isEdit ? editIdx - 1 : arr.length - 1;
-      const prev    = arr[prevIdx];
-      if (!prev) {
-        entry.zaehler_ges = entry.zaehler;
-      } else if (prev.zaehler == null) {
-        // Erster Eintrag nach Zählertausch: Delta auf alten Gesamtzähler aufschlagen
-        // prev.zaehler_ges = letzter Stand des alten Zählers (aus Dropbox)
-        entry.zaehler_ges = (prev.zaehler_ges ?? 0) + entry.zaehler;
-      } else {
-        entry.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + (entry.zaehler - prev.zaehler);
-      }
+      if (!prev) werte.zaehler_ges = werte.zaehler;
+      else if (prev.zaehler == null) werte.zaehler_ges = (prev.zaehler_ges ?? 0) + werte.zaehler;
+      else werte.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + (werte.zaehler - prev.zaehler);
     }
 
-    // PV: zaehler_ges = Gesamtproduktion PV1+PV2 kombiniert (Delta aus
-    // zaehler UND pv1 zusammen, siehe backfillPvGes)
-    if (tab.key === 'pv') {
-      const prevIdx = isEdit ? editIdx - 1 : arr.length - 1;
-      const prev    = arr[prevIdx];
-      if (!prev || prev.zaehler == null || entry.zaehler == null) {
-        entry.zaehler_ges = entry.zaehler;
-      } else {
-        const zd = entry.zaehler - prev.zaehler;
-        const pd = (entry.pv1 != null && prev.pv1 != null) ? (entry.pv1 - prev.pv1) : 0;
-        entry.zaehler_ges = (prev.zaehler_ges ?? prev.zaehler) + zd + pd;
-      }
-    }
+    await aendereDaten(d => {
+      const a = d[tab.key];
+      const entry = isEdit ? { ...a[ohne], ...werte } : werte;   // Felder ohne Eingabe (PV zaehler_ges) bleiben erhalten
+      if (isEdit) a[ohne] = entry; else a.push(entry);
+      a.sort((x, y) => (x.datum < y.datum ? -1 : x.datum > y.datum ? 1 : 0));
+      if (tab.key === 'strom') recalcStromGes(a, isEdit ? Math.min(ohne, a.indexOf(entry)) : a.indexOf(entry));
+    });
 
-    if (isEdit) {
-      const oldPos = editIdx;
-      arr[editIdx] = entry;
-      arr.sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0));
-      if (tab.key === 'strom') recalcStromGes(arr, Math.min(oldPos, arr.indexOf(entry)));
-    } else {
-      arr.push(entry);
-      arr.sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0));
-      if (tab.key === 'strom') recalcStromGes(arr, arr.indexOf(entry));
-    }
-
-    await saveData();
-
-    const msg = isEdit ? '✅ Eintrag aktualisiert' : '✅ Eintrag gespeichert';
-    if (isEdit) {
-      editIdx = null;
-      renderForm();
-      const s = document.getElementById('status');
-      if (s) { s.textContent = msg; s.className = 'status ok'; }
-    } else {
-      for (const f of tab.fields) {
-        const el = document.getElementById('f-' + f.key);
-        if (el) el.value = '';
-      }
-      const bar = document.getElementById('kat-bar');
-      if (bar) bar.style.display = 'none';
-      setStatus(msg);
-    }
-
+    editIdx = null;
+    renderForm();
+    if (!isEdit) { $('f-datum').value = dateStr; _formStart = formStand(); }
+    setStatus(isEdit ? 'Eintrag aktualisiert' : 'Eintrag gespeichert', 'ok');
     loadRecent();
+  } catch (e) {
+    await fehlerZeigen(e);
   } finally {
     _saving = false;
   }
 }
 
+// ── Aktualisieren: Daten neu laden, neue App-Version holen ────
+
+let _ptrTimer = null;
+function meldung(text, ms = 0) {
+  clearTimeout(_ptrTimer);
+  $('ptr').textContent = text;
+  $('ptr').classList.add('show');
+  if (ms) _ptrTimer = setTimeout(() => $('ptr').classList.remove('show'), ms);
+}
+function meldungWeg() { $('ptr').classList.remove('show'); }
+
+function vNum(v) { const [a, b] = String(v).split('.'); return +a * 1000 + +(b || 0); }
+
+async function neueVersion() {
+  const { r, text } = await fetchMitFrist('./index.html', { cache: 'no-cache' }, 8000);
+  const m = r.ok && /app\.js\?v=([\d.]+)/.exec(text);
+  return !!m && vNum(m[1]) > vNum(APP_VERSION) ? m[1] : null;
+}
+
+function beschaeftigt() {
+  return _saving || editIdx !== null || formGeaendert() || Object.keys(OVERLAYS).some(overlayOffen)
+    || $('frage').classList.contains('show') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+}
+
+// Höchstens einmal je Version neu laden, sonst drohte eine Schleife
+function neuLaden(v) {
+  try {
+    if (sessionStorage.getItem('messwerte_neu') === v) return false;
+    sessionStorage.setItem('messwerte_neu', v);
+  } catch (e) { return false; }
+  location.reload();
+  return true;
+}
+
+let _laedt = false;
+async function aktualisieren() {
+  if (_laedt || _saving) return;
+  if (editIdx !== null) { meldung('Bitte erst den Eintrag speichern oder abbrechen', 3000); return; }
+  _laedt = true;
+  $('btn-refresh').classList.add('spinning');
+  meldung('Aktualisiert …');
+  try {
+    const v = await neueVersion().catch(() => null);
+    if (v && !formGeaendert() && neuLaden(v)) return;
+    await loadData();
+    await loadRecent();
+    meldung('Aktualisiert', 1200);
+  } catch (e) {
+    meldung(e.message.slice(0, 90), 3500);
+  } finally {
+    _laedt = false;
+    $('btn-refresh')?.classList.remove('spinning');
+  }
+}
+
+// Beim Zurückkehren in die App: still prüfen, nie während einer Eingabe
+async function autoPruefen() {
+  if (document.visibilityState !== 'visible' || _laedt || !isConnected() || !$('app') || beschaeftigt()) return;
+  _laedt = true;
+  try {
+    const v = await neueVersion().catch(() => null);
+    if (beschaeftigt()) return;
+    if (v && neuLaden(v)) return;
+    const token = await getToken();
+    const { json, rev } = await jsonDownload(token);
+    if (!json || rev === _rev || beschaeftigt()) return;
+    await loadData();
+    if (!beschaeftigt()) loadRecent();
+  } catch (e) { /* offline: Anzeige bleibt, nächster Versuch beim nächsten Öffnen */ }
+  finally { _laedt = false; }
+}
+
+// ── Gesten: Wischen zwischen Reitern, Herunterziehen ──────────
+
+function initGesten() {
+  const el = $('scroll');
+  let x = 0, y = 0, aktiv = false, ziehen = false, wischen = false;
+  el.addEventListener('scroll', () => $('back-top').classList.toggle('vis', el.scrollTop > 300), { passive: true });
+  el.addEventListener('touchstart', e => {
+    aktiv = e.touches.length === 1;
+    x = e.touches[0].clientX; y = e.touches[0].clientY;
+    ziehen  = aktiv && el.scrollTop <= 0;
+    // In Tabelle, Vorschlägen und Feldern gehört das Wischen dem Element selbst
+    wischen = aktiv && !e.target.closest('.tab-scroll, .suggestion-bar, input, textarea');
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!ziehen) return;
+    const dy = e.touches[0].clientY - y, dx = Math.abs(e.touches[0].clientX - x);
+    if (dy > 50 && dy > dx * 2) meldung('Zum Aktualisieren ziehen');
+    else if (!_laedt) meldungWeg();
+  }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (!aktiv) return;
+    aktiv = false;
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (ziehen && dy > 80 && dy > Math.abs(dx) * 2) { aktualisieren(); return; }
+    if (ziehen && !_laedt) meldungWeg();
+    if (!wischen || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const ziel = tabIdx + (dx < 0 ? 1 : -1);
+    if (ziel >= 0 && ziel < TABS.length) switchTab(ziel);
+  }, { passive: true });
+  el.addEventListener('touchcancel', () => { aktiv = false; if (!_laedt) meldungWeg(); }, { passive: true });
+}
+
 // ── Init ─────────────────────────────────────────────────────
 
-function syncLandscape() {
-  document.body.classList.toggle('landscape', window.innerWidth > window.innerHeight);
+function wachsen(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.max(36, el.scrollHeight + 2) + 'px';
 }
+document.addEventListener('input', e => { if (e.target.classList.contains('auto-grow')) wachsen(e.target); });
+document.addEventListener('visibilitychange', autoPruefen);
 
 async function init() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
-  syncLandscape();
-  window.addEventListener('resize', syncLandscape);
-  document.addEventListener('input', e => {
-    if (e.target.classList.contains('auto-grow')) {
-      e.target.style.height = 'auto';
-      e.target.style.height = e.target.scrollHeight + 'px';
-    }
-  });
   if (location.search.includes('code=')) await handleCallback();
+  history.replaceState({ ov: null }, '');
   if (isConnected()) {
     renderApp();
-    loadRecent();
+    await loadRecent();
+    autoPruefen();
   } else {
     renderSetup();
   }
