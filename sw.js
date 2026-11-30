@@ -1,6 +1,6 @@
 // Messdaten Service Worker: Netz zuerst (neue Version sofort), ohne Netz aus dem Speicher.
 // VERSION bei jedem Deploy wie APP_VERSION in app.js und ?v= in index.html.
-const VERSION = '20.0';
+const VERSION = '20.1';
 const CACHE   = 'messdaten-v' + VERSION;
 const SHELL   = ['./', './app.js?v=' + VERSION, './manifest.json', './icon.svg', './icon.png', './apple-touch-icon.png'];
 

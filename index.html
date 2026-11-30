@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f2f2f7" id="theme-color-meta">
+  <meta name="apple-mobile-web-app-title" content="Messdaten">
   <title>Messdaten</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -177,6 +178,8 @@
     .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); }
     .sheet-body .band { margin: 0 -16px 10px; padding: 8px 16px; }
     .sheet-body p { line-height: 1.45; margin-bottom: 10px; }
+    .punkte p { position: relative; padding-left: 14px; }
+    .punkte p::before { content: '•'; position: absolute; left: 0; }
     .sheet-body .version { text-align: center; font-size: var(--fs-neben); color: var(--text2); margin: 14px 0 0; }
     #frage { z-index: 400; align-items: center; padding: 20px; }
     #frage .sheet { border-radius: 14px; max-width: 420px; padding: 16px; }
@@ -209,7 +212,7 @@
       if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
       var dark = t ? t === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
       var meta = document.getElementById('theme-color-meta');
-      if (meta) meta.setAttribute('content', dark ? '#007aff' : '#f2f2f7');
+      if (meta) meta.setAttribute('content', dark ? '#1c1c1e' : '#f2f2f7');
     } catch (e) {}
   })();
   </script>
@@ -231,14 +234,20 @@
       <div class="sheet-body">
         <p>Zählerstände für Strom, PV, Wasser, Heizung und Wallbox sowie Arbeiten an Maschinen. Die Daten liegen in deiner Dropbox.</p>
         <h3 class="band">Eintragen und ändern</h3>
+        <div class="punkte">
         <p>Werte eintragen und auf „Eintragen“ tippen. Zum Ändern oder Löschen in der Tabelle auf eine Zeile tippen. Das Datum darf auch in der Vergangenheit liegen.</p>
         <p>Ist ein Wert auffällig, fragt die App nach. Die Grenzen stehen in den Einstellungen.</p>
+        </div>
         <h3 class="band">PV</h3>
+        <div class="punkte">
         <p>Der Zähler zählt PV1 und PV2 zusammen. PV1 hat zusätzlich einen eigenen Zähler. Der Ertrag von PV2 ist der Gesamtertrag minus der Ertrag von PV1. Ø kWh/Tag zählt ab dem letzten Zählertausch.</p>
         <p>Wurde PV1 nicht abgelesen, stimmt die Aufteilung PV1/PV2 für diesen Zeitraum nicht.</p>
+        </div>
         <h3 class="band">Aktualisieren</h3>
+        <div class="punkte">
         <p>Die App prüft beim Öffnen selbst, ob es neue Daten oder eine neue Version gibt. Von Hand geht es mit dem Knopf oben oder durch Herunterziehen.</p>
         <p>Wurde inzwischen auf einem anderen Gerät gespeichert, lädt die App den neuen Stand und bittet dich, noch einmal zu speichern.</p>
+        </div>
         <div class="knoepfe"><button class="btn rot" onclick="disconnect()">Dropbox trennen</button></div>
         <p class="version" id="app-version"></p>
       </div>
@@ -255,6 +264,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20.0"></script>
+  <script src="app.js?v=20.1"></script>
 </body>
 </html>

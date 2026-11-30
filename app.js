@@ -4,7 +4,7 @@
 const DROPBOX_JSON_PATH = '/Apps/Claude/Messdaten/messdaten.json';
 const APP_KEY           = 's2ggv6zysmzn7fa';
 // Bei jedem Deploy an DREI Stellen gleich hochzählen: hier, index.html (app.js?v=…), sw.js (VERSION)
-const APP_VERSION       = '20.0';
+const APP_VERSION       = '20.1';
 const APP_DATUM         = '2026-11-30';
 
 // Lucide-Symbole (Pfade), gezeichnet über icon()
@@ -750,7 +750,7 @@ function applyTheme(theme) {
   else document.documentElement.removeAttribute('data-theme');
   const dark = theme === 'light' ? false : theme === 'dark' ? true : systemPrefersDark();
   const meta = $('theme-color-meta');
-  if (meta) meta.setAttribute('content', dark ? '#007aff' : '#f2f2f7');
+  if (meta) meta.setAttribute('content', dark ? '#1c1c1e' : '#f2f2f7');
 }
 function toggleTheme() {
   const btn = $('theme-toggle');
@@ -1144,7 +1144,7 @@ function neuLaden(v) {
   return true;
 }
 
-let _laedt = false;
+let _laedt = false, _nochmal = false;
 async function aktualisieren() {
   if (_laedt || _saving) return;
   if (editIdx !== null) { meldung('Bitte erst den Eintrag speichern oder abbrechen', 3000); return; }
@@ -1167,7 +1167,8 @@ async function aktualisieren() {
 
 // Beim Zurückkehren in die App: still prüfen, nie während einer Eingabe
 async function autoPruefen() {
-  if (document.visibilityState !== 'visible' || _laedt || !isConnected() || !$('app') || beschaeftigt()) return;
+  if (_laedt) { _nochmal = true; return; }   // läuft schon: danach noch einmal, nichts auslassen
+  if (document.visibilityState !== 'visible' || !isConnected() || !$('app') || beschaeftigt()) return;
   _laedt = true;
   try {
     const v = await neueVersion().catch(() => null);
@@ -1179,7 +1180,10 @@ async function autoPruefen() {
     await loadData();
     if (!beschaeftigt()) loadRecent();
   } catch (e) { /* offline: Anzeige bleibt, nächster Versuch beim nächsten Öffnen */ }
-  finally { _laedt = false; }
+  finally {
+    _laedt = false;
+    if (_nochmal) { _nochmal = false; autoPruefen(); }
+  }
 }
 
 // ── Gesten: Wischen zwischen Reitern, Herunterziehen ──────────
