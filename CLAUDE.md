@@ -24,12 +24,12 @@ git add . && git commit -m "Beschreibung" && git push
 
 | Tab | Key | Pflichtfeld | Optionale Felder |
 |-----|-----|-------------|-----------------|
-| ⚡ Strom | `strom` | Zählerstand (kWh) | Bemerkung |
-| ☀️ PV | `pv` | Zähler gesamt (kWh) | PV1 Zähler, Bemerkung |
-| 💧 Wasser | `wasser` | Wasserstand (m³) | pH, Härte, Druck, Bemerkung |
-| 🔥 Heizung | `heizung` | Volllast-Stunden | Druck, Bemerkung |
-| 🔌 Wallbox | `wallbox` | Zählerstand (kWh) | Bemerkung |
-| 🔧 Maschinen | `maschinen` | Kategorie | Thema, Betriebsstd., Kosten, Bemerkung |
+| Strom | `strom` | Zählerstand (kWh) | Bemerkung |
+| PV | `pv` | Zähler gesamt (kWh) = PV1 + PV2 | PV1 Zähler, Bemerkung |
+| Wasser | `wasser` | Wasserstand (m³) | pH, Härte, Druck, Bemerkung |
+| Heizung | `heizung` | Volllast-Stunden | Druck, Bemerkung |
+| Wallbox | `wallbox` | Zählerstand (kWh) | Bemerkung |
+| Maschinen | `maschinen` | Kategorie | Thema, Betriebsstd., Kosten, Bemerkung |
 
 ---
 
@@ -51,12 +51,12 @@ Historische Migration (64 von 89 Einträgen, 2026-08-02): altes `thema` (Freitex
 
 ## Tabellenansicht – Spalten je Tab (v8)
 
-Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). Tabelle scrollt horizontal wenn nötig (`overflow-x: auto`). Die `desktopOnly`-Arrays in `TABS` sind noch vorhanden, haben aber keinen CSS-Effekt mehr.
+Alle Spalten sind immer sichtbar, die Tabelle scrollt waagrecht (`.tab-scroll`).
 
 | Tab | Spalten (immer sichtbar) |
 |-----|--------------------------|
 | Strom | Datum, Tage, Zähler neu, Zähler ges., Δ kWh, kWh/Tag, Ø kWh/Tag, Bemerkung |
-| PV | Datum, Tage, Zähler (PV2 neu), Δ kWh (aus zaehler_ges), kWh/Tag, Ø kWh/Tag, PV1/2%, PV1/Tag, PV2/Tag, Bemerkung |
+| PV | Datum, Tage, Zähler, PV1, Δ kWh, Δ PV1, kWh/Tag, Ø kWh/Tag, PV1/2 %, PV1/Tag, PV2/Tag, Bemerkung |
 | Wasser | Datum, Tage, m³, Δ m³, m³/Tag, Ø m³/Tag, pH, Härte, Druck, Bemerkung |
 | Heizung | Datum, Tage, Std., Δ Std., Std/Tag, Ø Std/Tag, Druck, Bemerkung |
 | Wallbox | Datum, Tage, Zähler, Δ kWh, kWh/Tag, Ø kWh/Tag, Bemerkung |
@@ -70,7 +70,7 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 {
   "v": 1,
   "strom":    [{"datum": "YYYY-MM-DD", "zaehler": 12345, "zaehler_ges": 67890, "bemerkung": null}],
-  "pv":       [{"datum": "YYYY-MM-DD", "zaehler": 12345, "zaehler_ges": 999999, "pv1": 6789, "bemerkung": null}],
+  "pv":       [{"datum": "YYYY-MM-DD", "zaehler": 12345, "pv1": 6789, "bemerkung": null, "zaehler_ges": "nur Altbestand"}],
   "wasser":   [{"datum": "YYYY-MM-DD", "zaehler": 123.4, "ph": 7.2, "haerte": 14, "druck": 3.1, "bemerkung": null}],
   "heizung":  [{"datum": "YYYY-MM-DD", "zaehler": 5678, "druck": 2.1, "bemerkung": null}],
   "wallbox":  [{"datum": "YYYY-MM-DD", "zaehler": 1234, "bemerkung": null}],
@@ -84,12 +84,11 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 
 - **Strom `zaehler_ges`:** Kumulierter Gesamtzähler (`prev_ges + (new_zaehler - prev_zaehler)`). Wird beim **Laden** sofort korrekt berechnet (`recalcStromGes` in `loadData()`). Beim Speichern: gezielter Recalc ab Einfügepunkt (nicht global). Beim ersten Eintrag: `zaehler_ges = zaehler` als Startwert.
 - **Rückwirkende Einträge:** Datum-Feld ohne `max`-Beschränkung → beliebiges Datum wählbar. Array wird nach Datum sortiert, `zaehler_ges` automatisch neu berechnet.
-- **Landscape-Erkennung:** `syncLandscape()` in `init()` setzt `body.landscape` via `window.innerWidth > window.innerHeight` (zuverlässiger als CSS `orientation` in iOS PWA).
-- **Einträge bearbeiten:** Zeile antippen → Formular befüllt sich (Textarea auto-grow), Zeile blau hervorgehoben. Änderung speichern oder Abbrechen.
+- **Einträge bearbeiten:** Zeile antippen → Formular befüllt, Zeile markiert; Löschen | Abbrechen | Speichern. Ungespeicherte Eingaben werden vor Reiterwechsel und vor dem Öffnen einer anderen Zeile abgefragt.
 - **Bemerkungsfeld:** Auto-grow `<textarea>` in allen Tabs – passt sich der Textmenge an.
-- **Service Worker Cache:** Bei neuer Version → `CACHE = 'messdaten-vX'` in `sw.js` hochzählen. Aktuell: `messdaten-v19`. WICHTIG: Immer auch `APP_VERSION` in `app.js` (Zeile 6) aktualisieren.
-- **Dark-/Hell-Modus-Umschalter (v18, 2026-08-15):** Manueller Umschalter oben im Settings-Screen (`renderSettings()`), überschreibt `prefers-color-scheme`. Standard-Pattern aus `PKA/BKM/PWA-Standards.md`. `theme-color`-Meta konsolidiert + synchronisiert (dark = Blau `#007aff`, nicht der dunkle Hintergrund — bestehende App-Entscheidung übernommen).
-- **Header-Layout (v15):** Zahnrad-Button (⚙️) sitzt im `.app-header` rechts (nicht mehr in der `.tab-bar`-Zeile) – `renderTabBar()` togglet die `active`-Klasse auf `#settings-btn` bei jedem Tab-Wechsel, da der Header selbst nur einmal in `renderApp()` gerendert wird.
+- **Version (seit 20.0, 2026-11-30):** aktuell **20.0**. Bei jedem Deploy an **drei** Stellen gleich hochzählen: `APP_VERSION`/`APP_DATUM` (app.js), `app.js?v=` (index.html), `VERSION` (sw.js). Die App erkennt neue Fassungen am `?v=` in index.html – ohne Hochzählen merkt sie nichts. Service Worker: Netz zuerst (5 s), sonst Speicher; löscht nur `messdaten-*` (unter seppofaz.github.io liegen andere Apps).
+- **Dark-/Hell-Modus-Umschalter:** im Fenster „Einstellungen“ (`renderSettings()`), Schlüssel `messwerte_theme`.
+- **Kopf:** Aktualisieren, Einstellungen, Info (36 px). Einstellungen und Info sind Fenster mit History-Eintrag (`oeffneOverlay`/`schliesseOverlay`) – Zurück schließt das Fenster. „Dropbox trennen“ und Version stehen unter Info. Kein „App schließen“: eine Web-App kann sich auf iOS nicht selbst beenden (Josef 2026-11-30: weglassen).
 - **Tab-Leiste am unteren Bildschirmrand (v17, PWA-Standard ab 2026-08-14):** `.tab-bar` in `renderApp()` (app.js) steht jetzt als letztes Kind von `#app` (nach `.scroll`), nicht mehr vor `.scroll`. Da `#app` bereits `display:flex;flex-direction:column;height:100%` ist, reicht die DOM-Reihenfolge – **kein** `position:fixed` nötig (anders als bei den anderen Apps mit normalem Dokumentfluss). `.tab-bar` hat jetzt `border-top` statt Padding-Lücke oben, `.app-header` hatte bereits einen `border-bottom` – die visuelle Trennung zum Content bleibt dadurch an beiden Enden erhalten.
 - **Arbeitskopie in Dropbox veraltet:** `~/Dropbox/Apps/Claude/Messdaten/Messdaten-App/pwa/` ist eingefroren auf v5 – ignorieren, nur noch Git-Repo verwenden.
 - **Ø-Berechnung (`calcAvg`):** Verwendet `findEffectiveStart()` – sucht letzten Zählertausch-Punkt (null→Wert-Übergang oder Rücksprung). Damit wird Ø ab dem aktuellen Zähler berechnet, nicht ab historischen Null-Einträgen.
@@ -98,4 +97,7 @@ Alle Spalten sind in **allen Orientierungen sichtbar** (Portrait + Landscape). T
 - **Strom-Datenmigration:** Eintrag 2014-11-23 (ges=18169) nachträglich aus Excel hinzugefügt. Duplikat 2026-05-21 entfernt.
 - **SheetJS entfernt:** Seit v6 nicht mehr eingebunden (Migration abgeschlossen, kein Excel-Schreiben mehr).
 - **Neue Redirect-URI ergänzen:** Falls weitere PWA mit gleichem App-Key → im Dropbox Developer Portal unter der App mit Key `s2ggv6zysmzn7fa` eintragen.
-- **PV `zaehler_ges` ≠ Strom-Logik (v16-Fix, 2026-08-02):** Bei PV ist `zaehler_ges` die **kombinierte Gesamtproduktion PV1+PV2**, nicht die Fortschreibung eines einzelnen Zählers wie bei Strom. Delta = `(zaehler_neu - zaehler_alt) + (pv1_neu - pv1_alt)`. `onSubmit()` setzt das Feld jetzt auch für PV; `backfillPvGes()` trägt es beim Laden für Einträge nach, bei denen es fehlt (Delta relativ zum letzten Eintrag MIT Wert) – bestehende Werte werden **nie** überschrieben. Grund: Die Historie (vor ca. 2024-05) folgt mehreren unterschiedlichen, teils inkonsistenten alten Rechenregeln (u.a. Perioden, wo `zaehler_ges`-Delta einfach dem rohen `zaehler`-Wert entsprach) – ein pauschaler Recalc über das ganze Array (wie `recalcStromGes`) würde diese historischen Werte falsch überschreiben.
+- **PV (ADR-002, 2026-11-30):** `zaehler` = PV1 + PV2, `pv1` eigener Zähler, nie addieren. `pvDelta()` rechnet aus Zählerständen; `zaehler_ges` nur vor dem Tausch 2024-05-13 (danach falsch hochgezählt, wird nicht gelesen und nicht geschrieben). `backfillPvGes()` gibt es nicht mehr.
+- **Speichern mit Dateistand (seit 20.0):** `aendereDaten()` ändert eine Kopie und lädt mit `mode: update <rev>` hoch; `_data` wechselt erst nach Erfolg. 409 → `Konflikt` → `konfliktLoesen()` lädt neu, Eingabe bleibt, bearbeiteter Eintrag wird am Inhalt wiedergefunden. Nie wieder `overwrite`.
+- **Felder:** `TABS[].zeilen` = Felder nebeneinander (Flex, bricht um), 36 px, Schrift 16 px. Datumsfeld: `display:flex` nur für Safari (`@supports (font:-apple-system-body)`), in Chrome schiebt es das Kalendersymbol aus dem Feld.
+- **Texte immer über `esc()`**, Zahlen über `zahl()` (Komma = Dezimal, mit Komma sind Punkte Tausender; „125.802“ ohne Komma ist 125,802).

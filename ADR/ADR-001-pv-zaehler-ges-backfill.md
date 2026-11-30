@@ -1,7 +1,7 @@
 # ADR-001: PV zaehler_ges nur auffüllen, nie global neu berechnen
 
 **Datum:** 2026-08-02
-**Status:** aktiv
+**Status:** ersetzt durch ADR-002 (2026-11-30: die Annahme „zaehler = nur PV2“ war falsch)
 **Projekt:** Messwerte-sEpp
 
 ## Problem
